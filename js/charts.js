@@ -380,12 +380,14 @@
     c.fillStyle = 'rgba(120,180,255,.35)'; c.fillRect(64, 100, 120, 2);
     c.fillStyle = '#e8eeff'; c.font = '800 46px ' + F;
     const title = (a.meta.title || a.id || '블로그').slice(0, 26);
+    let tfs = 46;
+    while (c.measureText(title).width > 760 && tfs > 24) { tfs -= 2; c.font = '800 ' + tfs + 'px ' + F; }
     c.fillText(title, 64, 168);
     c.fillStyle = '#8b98bd'; c.font = '400 22px ' + F;
     c.fillText('blog.naver.com/' + a.id + '  ·  최근 ' + a.count + '편 기준  ·  ' + BT.niceDate(a.latest) + ' 스캔', 64, 206);
 
     // 점수
-    const cx = W - 190, cy = 200, R = 92;
+    const cx = W - 170, cy = 182, R = 84;
     c.beginPath(); c.arc(cx, cy, R, 0, 6.283); c.strokeStyle = 'rgba(120,180,255,.16)'; c.lineWidth = 16; c.stroke();
     c.beginPath(); c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + (a.total / 100) * 6.283);
     const ag = c.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
@@ -397,7 +399,7 @@
     c.fillText('HEALTH ' + a.grade, cx, cy + 40);
 
     // 레이더
-    const rcx = 320, rcy = 640, RR = 200;
+    const rcx = 300, rcy = 700, RR = 172;
     const labels = a.axes.map(x => x.name);
     const vals = a.axes.map(x => x.score);
     const n = labels.length;
@@ -427,7 +429,7 @@
     for (let i = 0; i < n; i++) {
       const p = pt(i, Math.max(vals[i], 3));
       c.beginPath(); c.arc(p[0], p[1], 5, 0, 6.283); c.fillStyle = '#8cf0ff'; c.fill();
-      const lp = pt(i, 118);
+      const lp = pt(i, 117);
       c.fillStyle = '#9fb0d6'; c.font = '600 19px ' + F;
       c.textAlign = Math.cos(ang(i)) > 0.3 ? 'left' : Math.cos(ang(i)) < -0.3 ? 'right' : 'center';
       c.fillText(labels[i], lp[0], lp[1] + 6);
@@ -436,7 +438,7 @@
     }
 
     // 축 바
-    let y = 260;
+    let y = 330;
     a.axes.forEach(ax => {
       c.textAlign = 'left';
       c.fillStyle = '#c8d6f5'; c.font = '600 21px ' + F;
