@@ -187,9 +187,13 @@
   ];
   const JSON_SOURCE = { name: 'rss2json', kind: 'rss2json', url: u => 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(u) + '&count=50' };
 
+  // 기본 Worker (Cloudflare Workers에 배포된 todaylog-api). 설정에서 주소를 비우면 공개 프록시로 폴백합니다.
+  BT.DEFAULT_WORKER_URL = 'https://todaylog-api.1029z.workers.dev';
+
   BT.fetchFeed = async function (id, opts) {
     opts = opts || {};
-    const worker = (localStorage.getItem('bt.workerUrl') || '').trim().replace(/\/+$/, '');
+    const savedWorker = (localStorage.getItem('bt.workerUrl') || '').trim();
+    const worker = (savedWorker === 'off' ? '' : (savedWorker || BT.DEFAULT_WORKER_URL)).replace(/\/+$/, '');
     const cached = opts.noCache ? null : cacheGet(id);
     if (cached && cached.posts && cached.posts.length) {
       return { posts: hydrate(cached.posts), meta: cached.meta, source: '캐시(' + (cached.source || '이전 조회') + ')', id: id };

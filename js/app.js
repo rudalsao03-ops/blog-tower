@@ -20,7 +20,7 @@
   function cfgSave(c) {
     try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (e) { }
     if (c.workerUrl) localStorage.setItem('bt.workerUrl', c.workerUrl);
-    else localStorage.removeItem('bt.workerUrl');
+    else localStorage.setItem('bt.workerUrl', 'off');
   }
   let CFG = cfgLoad();
 
@@ -686,7 +686,7 @@
     CFG.workerUrl = v;
     cfgSave(CFG);
     $('#workerState').textContent = v ? '설정됨 — RSS 조회가 Worker를 먼저 거칩니다.' : '미설정 — 공개 프록시(rss2json)로 조회합니다.';
-    toast(v ? 'Worker 주소 저장됨' : 'Worker 주소를 지웠습니다', 'ok');
+    toast(v ? 'Worker 주소 저장됨' : 'Worker를 끄고 공개 프록시로 조회합니다', 'ok');
   });
   $('#workerTest').addEventListener('click', async () => {
     const v = $('#workerUrl').value.trim().replace(/\/+$/, '');
@@ -765,8 +765,12 @@
      ══════════════════════════════════════ */
   function applyConfig() {
     lockChip();
-    $('#workerUrl').value = CFG.workerUrl || '';
-    $('#workerState').textContent = CFG.workerUrl ? '설정됨 — RSS 조회가 Worker를 먼저 거칩니다.' : '미설정 — 공개 프록시(rss2json)로 조회합니다.';
+    const savedWorker = localStorage.getItem('bt.workerUrl');
+    const workerOff = savedWorker === 'off';
+    $('#workerUrl').value = workerOff ? '' : (CFG.workerUrl || BT.DEFAULT_WORKER_URL || '');
+    $('#workerState').textContent = workerOff
+      ? '미설정 — 공개 프록시(rss2json)로 조회합니다.'
+      : (CFG.workerUrl ? '설정됨 — RSS 조회가 Worker를 먼저 거칩니다.' : '기본 Worker(' + (BT.DEFAULT_WORKER_URL || '') + ')로 조회합니다.');
     renderCodes();
   }
 

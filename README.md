@@ -3,7 +3,9 @@
 네이버 블로그를 **공개 RSS만으로** 진단하는 경량 웹앱입니다.
 로그인·비밀번호·유료 결제 없이, 블로그 ID 하나로 6축 건강도·발행 리듬·제목 체질·키워드 구조를 한 화면에 올려 줍니다.
 
-- **공개 주소**: https://rudalsao03-ops.github.io/blog-tower/
+- **공개 주소(Cloudflare Pages)**: https://todaylog.pages.dev/
+- **API Worker**: https://todaylog-api.1029z.workers.dev (RSS 중계 · 기본 연결됨)
+- **보조 주소(GitHub Pages)**: https://rudalsao03-ops.github.io/blog-tower/
 - **기술**: 순수 HTML + CSS + Vanilla JS (외부 라이브러리 0개, 폰트·CDN 의존 없음)
 - **렌더링**: 탭 5개 중 1개만 DOM에 활성화 → 스크롤·렉 없음. 그래프는 SVG, 은하수는 Canvas2D(보이는 동안에만 rAF).
 
@@ -30,6 +32,8 @@
 
 성공한 응답은 30분간 localStorage에 캐시되어 재조회가 즉시 뜹니다.
 
+> `todaylog.pages.dev` 빌드에는 **기본 Worker(`https://todaylog-api.1029z.workers.dev`)** 가 연결되어 있어, 별도 설정 없이 네이버 RSS를 원문 XML(태그 포함)로 받아옵니다. `🔐 승인·설정`에서 주소를 비우고 저장하면 공개 프록시(rss2json)로 폴백합니다.
+
 ## 당근 승인 코드 잠금
 
 기본값은 **테스트/공개 모드**입니다. `🔐 승인·설정` 탭에서
@@ -48,11 +52,14 @@
 
 ```bash
 npm i -g wrangler
-wrangler deploy worker.js --name blog-tower
+wrangler deploy worker.js --name todaylog-api
 # 환경 변수 ACCESS_CODE=BT-XXXX-XXXX 또는 KV 바인딩 BT_CODES 지정
 ```
 
-배포 후 앱의 `🔐 승인·설정 → Cloudflare Workers 연결` 에 `https://blog-tower.<계정>.workers.dev` 를 넣고 **연결 테스트**를 누르면 `/health` 로 확인됩니다.
+> 현재 이 계정에는 `todaylog-api` 워커가 대시보드에서 배포되어 있습니다 → `https://todaylog-api.1029z.workers.dev`
+> 확인: `/health` `{"ok":true,"service":"blog-tower","locked":false}` · `/rss?id=rudalsao` RSS 원문(46KB, item 22 · tag 22)
+
+배포 후 앱의 `🔐 승인·설정 → Cloudflare Workers 연결` 에 `https://todaylog-api.1029z.workers.dev` 를 넣고 **연결 테스트**를 누르면 `/health` 로 확인됩니다.
 
 ## 데이터·프라이버시
 
