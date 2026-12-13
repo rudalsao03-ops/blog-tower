@@ -162,7 +162,8 @@
       const a = BT.analyze(feed);
       state.scan = a;
       renderScan(a);
-      setStatus('#scanStatus', '✅ <b>' + esc(a.meta.title || a.id) + '</b> · ' + a.count + '편 수신 · 경로: ' + esc(feed.source) + ' · 30분 캐시', 'ok');
+      setStatus('#scanStatus', '✅ <b>' + esc(a.meta.title || a.id) + '</b> · ' + a.count + '편 수신 · 경로: ' + esc(feed.source) + ' · 30분 캐시' +
+        (a.tagStats.available ? '' : ' · 태그 미수집(XML 붙여넣기로 보완)'), 'ok');
       renderKeywordTable();
       toast('진단 완료 · 총점 ' + a.total + ' (' + a.grade + ')', 'ok');
     } catch (err) {
@@ -234,7 +235,7 @@
       '<span class="badge violet">주 ' + a.perWeek + '회 발행</span>' +
       '<span class="badge">최근 ' + a.count + '편 · ' + a.spanDays + '일</span>' +
       '<span class="badge">평균 제목 ' + a.titleStats.avgLen + '자</span>' +
-      '<span class="badge">태그 ' + a.tagStats.total + '종</span>' +
+      '<span class="badge">' + (a.tagStats.available ? '태그 ' + a.tagStats.total + '종' : '카테고리 ' + a.cats.length + '개') + '</span>' +
       '<span class="badge green">등급 ' + a.grade + '</span>' +
       '</div></div>' +
       '<div class="score-big">' + ring(a.total) +

@@ -462,7 +462,7 @@
     const sig = [
       ['숫자', a.titleStats.num + '%'], ['연도', a.titleStats.year + '%'],
       ['구분자', a.titleStats.sep + '%'], ['탐색 의도', a.titleStats.intent + '%'],
-      ['평균 길이', a.titleStats.avgLen + '자'], ['태그/글', a.tagStats.perPost + '개']
+      ['평균 길이', a.titleStats.avgLen + '자'], [a.tagStats.available ? '태그/글' : '카테고리', a.tagStats.available ? a.tagStats.perPost + '개' : a.cats.length + '개']
     ];
     sig.forEach((s, i) => {
       const bx = 64 + (i % 3) * 320, by = 1058 + Math.floor(i / 3) * 92;

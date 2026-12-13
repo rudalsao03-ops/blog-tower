@@ -247,7 +247,7 @@
   }
 
   /* ───────────── 한국어 토큰화 ───────────── */
-  const STOP = new Set(('그리고 하지만 그래서 그러나 또한 이거 저거 그것 이것 우리 여러분 정말 너무 매우 조금 아주 많은 있는 없는 한다 했다 합니다 입니다 이다 경우 때문 때 더 잘 안 못 약 개 곳 명 원 년 월 일 시 분 초 등 및 위해 대한 통해 위해선 이란 이라는 라는 이라 그냥 다만 즉 또 왜냐하면 이제 지금 오늘 어제 내일 블로그 글 포스팅 기록 안녕하세요 반갑습니다 생각 합니다 같아요 같습니다 것이 수 등등 정도 반면 특히 가장 최근 바로 여기 저기 어떤 어떻게 무엇 누구 언제 어디 만원 억원 개월 시간 퍼센트 프로 년도 네이버 댓글 구독 공유 스크랩').split(/\s+/));
+  const STOP = new Set(('그리고 하지만 그래서 그러나 또한 이거 저거 그것 이것 우리 여러분 정말 너무 매우 조금 아주 많은 있는 없는 한다 했다 합니다 입니다 이다 경우 때문 때 더 잘 안 못 약 개 곳 명 원 년 월 일 시 분 초 등 및 위해 대한 통해 위해선 이란 이라는 라는 이라 그냥 다만 즉 또 왜냐하면 이제 지금 오늘 어제 내일 블로그 글 포스팅 기록 안녕하세요 반갑습니다 생각 합니다 같아요 같습니다 것이 수 등등 정도 반면 특히 가장 최근 바로 여기 저기 어떤 어떻게 무엇 누구 언제 어디 만원 억원 개월 시간 퍼센트 프로 년도 네이버 댓글 구독 공유 스크랩 정보 정리 내용 관련 소개').split(/\s+/));
 
   BT.tokens = function (text) {
     const out = [];
@@ -329,7 +329,7 @@
     const tagSet = new Set();
     let tagSum = 0, tagged = 0;
     posts.forEach(p => { if (p.tags && p.tags.length) { tagged++; p.tags.forEach(t => tagSet.add(t)); tagSum += p.tags.length; } });
-    const tagStats = { total: tagSet.size, perPost: n ? +(tagSum / n).toFixed(1) : 0, taggedPct: pct(tagged) };
+    const tagStats = { total: tagSet.size, perPost: n ? +(tagSum / n).toFixed(1) : 0, taggedPct: pct(tagged), available: (n ? tagSum / n : 0) > 1.2 };
 
     // 키워드
     const kw = BT.extractKeywords(posts);
@@ -354,11 +354,13 @@
     const intent = clamp(round(
       clamp(titleStats.intent * 0.62, 0, 62) + clamp(titleStats.num * 0.24, 0, 24) + clamp(titleStats.year * 0.14, 0, 14)
     ), 0, 100);
-    const tagging = clamp(round(
-      (tagStats.perPost >= 5 && tagStats.perPost <= 14 ? 45 : tagStats.perPost > 14 ? 34 : tagStats.perPost >= 3 ? 30 : 14) +
-      clamp(tagStats.total * 0.55, 0, 25) +
-      clamp(tagStats.taggedPct * 0.25, 0, 25)
-    ), 0, 100);
+    const tagging = tagStats.available
+      ? clamp(round(
+        (tagStats.perPost >= 5 && tagStats.perPost <= 14 ? 45 : tagStats.perPost > 14 ? 34 : tagStats.perPost >= 3 ? 30 : 14) +
+        clamp(tagStats.total * 0.55, 0, 25) +
+        clamp(tagStats.taggedPct * 0.25, 0, 25)
+      ), 0, 100)
+      : clamp(round(36 + clamp(cats.length * 7, 0, 24) + clamp(topCatShare * 28, 0, 28) + clamp(tagStats.taggedPct * 0.12, 0, 12)), 0, 100);
     const depth = clamp(round(clamp(avgDesc / 6.5, 0, 56) + clamp(posts.filter(p => (p.desc || '').length > 300).length / Math.max(n, 1) * 34, 0, 34) + clamp(headingRich * 10, 0, 10)), 0, 100);
 
     const axes = [
@@ -366,7 +368,7 @@
       { key: 'structure', name: '제목 구조', score: structure, note: '평균 ' + titleStats.avgLen + '자 · 숫자 ' + titleStats.num + '%' },
       { key: 'consistency', name: '주제 일관성', score: consistency, note: cats[0] ? '최다 카테고리 ' + Math.round(topCatShare * 100) + '%' : '카테고리 정보 없음' },
       { key: 'intent', name: '검색 의도', score: intent, note: '탐색형 제목 ' + titleStats.intent + '%' },
-      { key: 'tagging', name: '태그 활용', score: tagging, note: '태그 ' + tagStats.total + '종 · 글당 ' + tagStats.perPost + '개' },
+      { key: 'tagging', name: '태그·카테고리', score: tagging, note: tagStats.available ? '태그 ' + tagStats.total + '종 · 글당 ' + tagStats.perPost + '개' : '태그 미수집 · 카테고리 ' + cats.length + '개로 대체' },
       { key: 'depth', name: '콘텐츠 깊이', score: depth, note: '요약 평균 ' + avgDesc + '자' }
     ];
     const W = { rhythm: 0.20, structure: 0.22, consistency: 0.15, intent: 0.17, tagging: 0.12, depth: 0.14 };
@@ -683,7 +685,8 @@
     out.push('최근 ' + a.count + '편이 ' + a.spanDays + '일에 걸쳐 발행됐고, 주 ' + a.perWeek + '회 리듬입니다.');
     if (a.titleStats.intent >= 50) out.push('제목의 ' + a.titleStats.intent + '%가 탐색 의도 단어를 포함합니다.');
     else out.push('탐색 의도 단어가 ' + a.titleStats.intent + '%뿐입니다 — “방법·순위·비교·얼마”를 제목에 넣으세요.');
-    if (a.tagStats.perPost < 3) out.push('글당 태그가 ' + a.tagStats.perPost + '개로 적습니다. 5~10개로 늘리면 주제 신호가 강해집니다.');
+    if (!a.tagStats.available) out.push('이 경로에서는 네이버 태그를 읽지 못해 태그 축을 카테고리로 대체했습니다. RSS XML을 직접 붙여넣으면 태그까지 정확히 반영됩니다.');
+    else if (a.tagStats.perPost < 3) out.push('글당 태그가 ' + a.tagStats.perPost + '개로 적습니다. 5~10개로 늘리면 주제 신호가 강해집니다.');
     if (a.keywords.top.length) out.push('가장 강한 키워드는 “' + a.keywords.top[0].word + '” (' + a.keywords.top[0].score.toFixed(0) + '점).');
     return out;
   };
