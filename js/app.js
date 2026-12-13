@@ -1,5 +1,6 @@
 /* ═══════════════════════════════════════════════════════════
-   app.js — 화면 · 상태 · 이벤트
+   app.js — 손님 화면 (진단 · 경쟁 DNA · 원고 · 블루오션)
+   관리자 기능은 /admin 전용 콘솔로 완전히 분리되어 있습니다.
    ═══════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -7,33 +8,11 @@
   const $ = s => document.querySelector(s);
   const $$ = s => Array.prototype.slice.call(document.querySelectorAll(s));
   const esc = BT.esc;
+  const API = BT.DEFAULT_WORKER_URL;
 
-  /* ─────────── 저장소 ─────────── */
-  const CFG_KEY = 'bt.config';
-  const defaultCfg = () => ({ lock: false, codes: [], workerUrl: '' });
-  function cfgLoad() {
-    try {
-      const o = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
-      return Object.assign(defaultCfg(), o);
-    } catch (e) { return defaultCfg(); }
-  }
-  function cfgSave(c) {
-    try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (e) { }
-    if (c.workerUrl) localStorage.setItem('bt.workerUrl', c.workerUrl);
-    else localStorage.setItem('bt.workerUrl', 'off');
-  }
-  let CFG = cfgLoad();
+  const state = { scan: null, battle: [], galaxy: null };
 
-  const state = {
-    scan: null,
-    battle: [],
-    galaxy: null,
-    admin: false,
-    unlocked: false
-  };
-
-  /* ─────────── 토스트/모달 ─────────── */
-  let toastTimer = 0;
+  /* ─────────── 토스트/모달/복사 ─────────── */
   function toast(msg, kind) {
     const wrap = $('#toastWrap');
     const el = document.createElement('div');
@@ -43,36 +22,27 @@
     setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(6px)'; el.style.transition = 'opacity .2s,transform .2s'; }, 1900);
     setTimeout(() => el.remove(), 2300);
   }
-  function confirmModal(title, body) {
-    return new Promise(resolve => {
-      const m = $('#modal');
-      $('#modalTitle').textContent = title;
-      $('#modalBody').innerHTML = body;
-      m.classList.remove('hidden');
-      const done = v => { m.classList.add('hidden'); $('#modalOk').onclick = null; $('#modalCancel').onclick = null; resolve(v); };
-      $('#modalOk').onclick = () => done(true);
-      $('#modalCancel').onclick = () => done(false);
-    });
-  }
   async function copy(text) {
     try {
       await navigator.clipboard.writeText(text);
-      toast('복사됨 · ' + (text.length > 34 ? text.slice(0, 34) + '…' : text), 'ok');
+      toast('복사했습니다 · ' + (text.length > 30 ? text.slice(0, 30) + '…' : text), 'ok');
     } catch (e) {
       const ta = document.createElement('textarea');
       ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
       document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); toast('복사됨', 'ok'); } catch (e2) { toast('복사 실패 — 길게 눌러 선택하세요', 'err'); }
+      try { document.execCommand('copy'); toast('복사했습니다', 'ok'); } catch (e2) { toast('복사 실패 — 길게 눌러 선택하세요', 'err'); }
       ta.remove();
     }
   }
-  function copyPlain(text) {
-    return new Promise(res => {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => res(true), () => res(false));
-      } else res(false);
-    });
+  function setStatus(el, html, kind) {
+    const box = typeof el === 'string' ? $(el) : el;
+    if (!html) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.className = 'scan-status ' + (kind || '');
+    box.innerHTML = html;
+    box.classList.remove('hidden');
   }
+  function loading(btn, on) { btn.classList.toggle('loading', !!on); btn.disabled = !!on; }
+  function spinner(txt) { return '<span class="spin-mini"></span><span>' + esc(txt) + '</span>'; }
 
   /* ─────────── 탭 ─────────── */
   function switchTab(name) {
@@ -89,27 +59,11 @@
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
   $$('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
-  $('#btnSettings').addEventListener('click', () => switchTab('settings'));
-
-  /* ─────────── 상태 배너 ─────────── */
-  function setStatus(el, html, kind) {
-    const box = typeof el === 'string' ? $(el) : el;
-    if (!html) { box.classList.add('hidden'); box.innerHTML = ''; return; }
-    box.className = 'scan-status ' + (kind || '');
-    box.innerHTML = html;
-    box.classList.remove('hidden');
-  }
-  function loading(btn, on) {
-    btn.classList.toggle('loading', !!on);
-    btn.disabled = !!on;
-  }
-  function spinner(txt) { return '<span class="spin-mini"></span><span>' + esc(txt) + '</span>'; }
 
   /* ══════════════════════════════════════
      1. X-Ray 진단
      ══════════════════════════════════════ */
-  const scanForm = $('#scanForm');
-  scanForm.addEventListener('submit', e => {
+  $('#scanForm').addEventListener('submit', e => {
     e.preventDefault();
     runScan($('#blogInput').value);
   });
@@ -140,7 +94,7 @@
     if (!id) { toast('블로그 ID 또는 주소를 확인해 주세요', 'err'); $('#blogInput').focus(); return; }
     $('#blogInput').value = raw;
     $('#btnRssRaw').href = BT.rssUrl(id);
-    $('#scanEmpty') && ($('#scanEmpty').style.display = 'none');
+    if ($('#scanEmpty')) $('#scanEmpty').style.display = 'none';
     $('#scanResult').innerHTML = '';
     const btn = $('#scanBtn');
     loading(btn, true);
@@ -162,30 +116,30 @@
       const a = BT.analyze(feed);
       state.scan = a;
       renderScan(a);
-      setStatus('#scanStatus', '✅ <b>' + esc(a.meta.title || a.id) + '</b> · ' + a.count + '편 수신 · 경로: ' + esc(feed.source) + ' · 30분 캐시' +
+      setStatus('#scanStatus', '✅ <b>' + esc(a.meta.title || a.id) + '</b> · ' + a.count + '편 수신 · 경로: ' + esc(feed.source) +
         (a.tagStats.available ? '' : ' · 태그 미수집(XML 붙여넣기로 보완)'), 'ok');
       renderKeywordTable();
       toast('진단 완료 · 총점 ' + a.total + ' (' + a.grade + ')', 'ok');
     } catch (err) {
-      const detail = err && err.detail ? '<div class="tiny" style="margin-top:6px;opacity:.75">' + err.detail.map(esc).join('<br>') + '</div>' : '';
+      const detail = err && err.detail ? '<div class="tiny" style="margin-top:6px;opacity:.8">' + err.detail.map(esc).join('<br>') + '</div>' : '';
       setStatus('#scanStatus',
         '⚠️ <b>RSS를 가져오지 못했습니다.</b> 브라우저·프록시 차단이거나, ID 오타·비공개/휴면 블로그일 수 있습니다.<br>' +
-        '<span class="tiny">아래 <b>XML 직접 붙여넣기</b>로 바로 진단할 수 있어요 — <a href="' + esc(BT.rssUrl(id)) + '" target="_blank" rel="noopener">RSS 원문 열기</a> → Ctrl+A → 복사 → 붙여넣기.</span>' + detail, 'error');
+        '<span class="tiny">아래 <b>XML 직접 붙여넣기</b>로 바로 진단할 수 있습니다 — <a href="' + esc(BT.rssUrl(id)) + '" target="_blank" rel="noopener">RSS 원문 열기</a> → Ctrl+A → 복사 → 붙여넣기.</span>' + detail, 'error');
       $('#pasteBox').classList.remove('hidden');
     } finally {
       loading(btn, false);
     }
   }
 
-  function ring(total, size) {
+  function ring(total) {
     const C0 = 2 * Math.PI * 50;
     return '<div class="score-ring">' +
-      '<svg viewBox="0 0 120 120"><defs><linearGradient id="gradScore" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fd6ff"/><stop offset="1" stop-color="#9d7cff"/></linearGradient></defs>' +
+      '<svg viewBox="0 0 120 120"><defs><linearGradient id="gradScore" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22c55e"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs>' +
       '<circle class="track" cx="60" cy="60" r="50"/>' +
       '<circle class="bar" cx="60" cy="60" r="50" stroke-dasharray="' + C0.toFixed(1) + '" stroke-dashoffset="' + C0.toFixed(1) + '" data-target="' + (C0 * (1 - total / 100)).toFixed(1) + '" style="stroke:url(#gradScore)"/></svg>' +
       '<div class="num">' + total + '<small>/100</small></div></div>';
   }
-  function animateRing(scope) {
+  function animateRing() {
     $$('.score-ring .bar, .dial .bar').forEach(c => {
       const t = c.getAttribute('data-target');
       if (t == null) return;
@@ -193,40 +147,20 @@
     });
   }
   function gradeColor(g) {
-    return g === 'S' ? '#7dffb2' : g === 'A' ? '#4fd6ff' : g === 'B' ? '#ffd166' : g === 'C' ? '#ff9d5c' : '#ff6b8a';
+    return g === 'S' ? '#059669' : g === 'A' ? '#2563eb' : g === 'B' ? '#d97706' : g === 'C' ? '#ea580c' : '#e11d48';
   }
   function meterClass(v) { return v >= 70 ? 'good' : v >= 45 ? '' : v >= 28 ? 'warn' : 'bad'; }
 
-  function renderScan(a) {
-    const labels = a.axes.map(x => x.name);
-    const vals = a.axes.map(x => x.score);
-    const radar = BT.charts.radarSVG([{ name: a.meta.title || a.id, values: vals, color: '#4fd6ff' }], labels);
-    const top5 = a.scored.slice(0, 5);
-    const low5 = a.scored.slice(-5).reverse();
-
-    const byDay = a.byDay;
-    const dowNames = ['일', '월', '화', '수', '목', '금', '토'];
-    const dowCount = [0, 0, 0, 0, 0, 0, 0];
-    Object.keys(byDay).forEach(k => { const d = new Date(k + 'T00:00:00'); dowCount[d.getDay()] += byDay[k]; });
-    const bestDow = dowCount.indexOf(Math.max.apply(null, dowCount));
-    // 연속 발행일 (최근부터)
-    let streak = 0;
-    const cur = new Date(a.latest); cur.setHours(0, 0, 0, 0);
-    for (let i = 0; i < 60; i++) {
-      const k = BT.ymd(new Date(cur.getTime() - i * 86400000));
-      if (byDay[k]) streak++; else if (i > 0) break;
-    }
-    const avgGapH = a.count > 1 ? Math.round(a.spanDays * 24 / (a.count - 1)) : 0;
-
-    const sig = [
-      { t: '숫자 포함', v: a.titleStats.num, d: '제목에 숫자가 있으면 목록에서 눈에 먼저 들어옵니다. 30% 이상이면 좋은 신호.' },
-      { t: '연도 포함', v: a.titleStats.year, d: '“2026” 같은 연도는 최신 정보 신호입니다. 정보성 글은 30% 이상 권장.' },
-      { t: '구분자 사용', v: a.titleStats.sep, d: '｜ · : 등으로 주제와 핵심을 나누면 검색어 매칭이 또렷해집니다.' },
-      { t: '탐색 의도', v: a.titleStats.intent, d: '방법·순위·비교·얼마·이유 같은 단어가 검색 유입형 제목의 핵심입니다.' }
-    ];
-
-    const html = '' +
-      '<div class="card">' +
+  function diagCard(a) {
+    const down = a.diag.top.map(t =>
+      '<div class="diag-item"><span class="k">' + esc(t.name) + ' ' + t.score + '</span>' +
+      '<span class="t">' + esc(t.text) + '</span></div>').join('');
+    const up = a.diag.good.map(t =>
+      '<div class="diag-item"><span class="k">' + esc(t.name) + ' ' + t.score + '</span>' +
+      '<span class="t">' + esc(t.text) + '</span></div>').join('');
+    const fix = a.diag.top[0]
+      ? '<div class="diag-fix"><b>먼저 할 일 —</b> ' + esc(a.diag.top[0].fix) + '</div>' : '';
+    return '<div class="card">' +
       '<div class="hero">' +
       '<div class="who">' +
       '<h3>' + esc(a.meta.title || a.id) + '</h3>' +
@@ -236,69 +170,143 @@
       '<span class="badge">최근 ' + a.count + '편 · ' + a.spanDays + '일</span>' +
       '<span class="badge">평균 제목 ' + a.titleStats.avgLen + '자</span>' +
       '<span class="badge">' + (a.tagStats.available ? '태그 ' + a.tagStats.total + '종' : '카테고리 ' + a.cats.length + '개') + '</span>' +
-      '<span class="badge green">등급 ' + a.grade + '</span>' +
+      '<span class="badge green">' + a.grade + '등급</span>' +
       '</div></div>' +
       '<div class="score-big">' + ring(a.total) +
-      '<button class="btn primary sm" id="btnReport">📸 리포트 PNG</button>' +
-      '</div></div>' +
-      '<p class="small dim" style="margin:14px 0 0;line-height:1.75">' + BT.summary(a).map(esc).join(' ') + '</p>' +
-      '</div>' +
-
-      '<div class="grid-2">' +
-      '<div class="card"><div class="card-head"><h3>6축 건강도</h3><span class="dim tiny">' + a.total + ' / 100</span></div>' +
-      '<div class="radar-wrap">' + radar + '</div>' +
-      '<div class="axes">' + a.axes.map(x =>
-        '<div class="axis-row"><span class="name" title="' + esc(x.note) + '">' + esc(x.name) + '</span>' +
-        '<span class="meter ' + meterClass(x.score) + '"><i style="width:' + x.score + '%"></i></span>' +
-        '<span class="val">' + x.score + '</span></div>').join('') +
-      '</div></div>' +
-
-      '<div class="card"><div class="card-head"><h3>제목 체질 4대 신호</h3><span class="dim tiny">최근 ' + a.count + '편</span></div>' +
-      '<div class="signals">' + sig.map(s =>
-        '<div class="signal"><div class="top"><span class="t">' + s.t + '</span><span class="p" style="color:' + (s.v >= 50 ? '#7dffb2' : s.v >= 30 ? '#ffd166' : '#8b98bd') + '">' + s.v + '%</span></div>' +
-        '<span class="meter ' + meterClass(s.v) + '"><i style="width:' + s.v + '%"></i></span>' +
-        '<div class="m">' + s.d + '</div></div>').join('') +
-      '</div>' +
+      '<div class="row" style="gap:6px">' +
+      '<button class="btn primary sm" id="btnReport">리포트 PNG</button>' +
+      '<button class="btn ghost sm" id="btnCopySummary">요약 복사</button>' +
+      '</div></div></div>' +
       '<div class="divider"></div>' +
-      '<div class="row" style="justify-content:space-between"><span class="dim tiny">평균 제목 길이</span><b>' + a.titleStats.avgLen + '자</b></div>' +
-      '<div class="row" style="justify-content:space-between;margin-top:6px"><span class="dim tiny">후킹 단어 사용</span><b>' + a.titleStats.power + '%</b></div>' +
-      '<div class="row" style="justify-content:space-between;margin-top:6px"><span class="dim tiny">최다 카테고리</span><b style="max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(a.cats[0] || '-') + '</b></div>' +
+      '<div class="diag-head"><h3>종합 진단</h3><span class="grade-pill">' + a.total + '점 · ' + a.grade + '등급</span></div>' +
+      '<p class="diag-line">' + esc(a.diag.headline) + '</p>' +
+      '<div class="diag-grid">' +
+      '<div class="diag-block down"><h4>점수를 깎아먹는 Top 2</h4>' + down + '</div>' +
+      '<div class="diag-block up"><h4>지금 잘하고 있는 Top 2</h4>' + up + '</div>' +
+      '</div>' + fix +
+      '</div>';
+  }
+
+  function axisCards(a) {
+    return a.axes.map(ax => {
+      const items = ax.items.map(it => {
+        const ratio = it.max ? it.got / it.max : 0;
+        const plus = ratio >= 0.75;
+        return '<div class="axis-item">' +
+          '<span class="tag ' + (plus ? 'plus' : 'minus') + '">' + (plus ? '+' + it.got : '-' + it.lost) + '</span>' +
+          '<span class="txt">' + esc(it.text) + (it.detail ? ' <i>· ' + esc(it.detail) + '</i>' : '') + '</span></div>';
+      }).join('');
+      return '<div class="axis-card">' +
+        '<div class="axis-top"><span class="name">' + esc(ax.name) + '</span>' +
+        '<span class="meter ' + meterClass(ax.score) + '"><i style="width:' + ax.score + '%"></i></span>' +
+        '<span class="val">' + ax.score + '</span></div>' +
+        '<div class="axis-items">' + items + '</div>' +
+        '<div class="axis-fix"><b>처방 —</b> ' + esc(ax.fix) + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function goldenCard(a) {
+    const g = a.golden;
+    if (!g || !g.timed) {
+      return '<div class="card"><div class="card-head"><h3>발행 골든타임</h3><span class="dim tiny">요일 · 시간대</span></div>' +
+        '<p class="dim small">' + esc(g ? g.note : '이 RSS에는 발행 시각이 없습니다.') + '</p></div>';
+    }
+    const maxDow = Math.max.apply(null, g.dow.map(d => d.n)) || 1;
+    const topDow = g.bestDow ? g.bestDow.day : -1;
+    const dowHtml = g.dow.map(d => {
+      const pct = Math.round(d.n / maxDow * 100);
+      return '<div class="dowbar' + (d.day === topDow && d.n > 0 ? ' top' : '') + '">' +
+        '<div class="bar-wrap"><div class="bar" style="height:' + Math.max(pct, d.n ? 8 : 2) + '%"></div></div>' +
+        '<span class="n">' + (d.n || '·') + '</span><span class="d">' + d.label + '</span></div>';
+    }).join('');
+    const maxHour = Math.max.apply(null, g.hours) || 1;
+    const hourHtml = g.hours.map((v, h) => {
+      const pct = Math.round(v / maxHour * 100);
+      return '<div class="hourbar' + (h === g.topHour && v > 0 ? ' top' : '') + '"><i style="height:' + Math.max(pct, v ? 6 : 2) + '%"></i></div>';
+    }).join('');
+    const slotHtml = g.slots.map(s => {
+      const top = g.bestSlot && g.bestSlot.key === s.key && s.n > 0;
+      return '<div class="slotchip' + (top ? ' top' : '') + '"><div class="r">' + s.range + '</div>' +
+        '<div class="nm">' + s.name + '</div><div class="c">' + s.n + '편' + (top ? ' · 최다' : '') + '</div></div>';
+    }).join('');
+    return '<div class="card">' +
+      '<div class="card-head"><h3>발행 골든타임</h3><span class="dim tiny">발행 시각이 있는 ' + g.timed + '편 · KST 기준</span></div>' +
+      '<div class="golden-grid">' +
+      '<div><div class="dowbars">' + dowHtml + '</div></div>' +
+      '<div><div class="hourbars">' + hourHtml + '</div>' +
+      '<div class="hourlabels"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>23시</span></div>' +
+      '<div class="slotchips">' + slotHtml + '</div></div>' +
+      '</div>' +
+      '<div class="golden-note">' + esc(g.note) + (g.topHourN >= 2 ? ' 가장 많이 올린 시각은 ' + g.topHour + '시대(' + g.topHourN + '편)입니다.' : '') + '</div>' +
+      '</div>';
+  }
+
+  function renderScan(a) {
+    const labels = a.axes.map(x => x.name);
+    const vals = a.axes.map(x => x.score);
+    const radar = BT.charts.radarSVG([{ name: a.meta.title || a.id, values: vals, color: '#2563eb' }], labels);
+    const top5 = a.scored.slice(0, 5);
+    const low5 = a.scored.slice(-5).reverse();
+
+    const sig = [
+      { t: '숫자 포함', v: a.titleStats.num, d: '제목에 숫자가 있으면 목록에서 눈에 먼저 들어옵니다. 50% 이상이면 좋은 신호.' },
+      { t: '연도 포함', v: a.titleStats.year, d: '“2026” 같은 연도는 최신 정보 신호입니다. 정보성 글은 50% 이상을 권장합니다.' },
+      { t: '구분자 사용', v: a.titleStats.sep, d: '｜ · : 등으로 주제와 핵심을 나누면 검색어 매칭이 또렷해집니다.' },
+      { t: '탐색 의도', v: a.titleStats.intent, d: '방법·순위·비교·얼마·이유 같은 단어가 검색 유입형 제목의 핵심입니다.' }
+    ];
+
+    const html = diagCard(a) +
+      '<div class="card" style="margin-top:18px">' +
+      '<div class="card-head"><h3>6축 건강도 — 점수 근거</h3><span class="dim tiny">' + a.total + ' / 100 · 항목별 가점·감점 합계</span></div>' +
+      '<div class="split">' +
+      '<div class="radar-wrap">' + radar +
+      '<div class="signals" style="margin-top:14px">' + sig.map(s =>
+        '<div class="signal"><div class="top"><span class="t">' + s.t + '</span><span class="p" style="color:' + (s.v >= 60 ? '#059669' : s.v >= 35 ? '#d97706' : '#e11d48') + '">' + s.v + '%</span></div>' +
+        '<span class="meter ' + meterClass(s.v) + '"><i style="width:' + s.v + '%"></i></span>' +
+        '<div class="m">' + s.d + '</div></div>').join('') + '</div>' +
+      '</div>' +
+      '<div class="axes">' + axisCards(a) + '</div>' +
       '</div></div>' +
 
-      '<div class="card"><div class="card-head"><h3>발행 리듬 · 12주 히트맵</h3><span class="dim tiny">최근 12주 · 최대 4편/일</span></div>' +
+      goldenCard(a) +
+
+      '<div class="card">' +
+      '<div class="card-head"><h3>발행 리듬 · 12주 히트맵</h3><span class="dim tiny">최근 12주 · 최대 4편/일</span></div>' +
       '<div class="heat-flex">' +
       '<div class="heatwrap">' + BT.charts.heatmapSVG(a.heat) + '</div>' +
       '<div class="heat-stats">' +
-      '<div class="hs"><span>평균 발행 간격</span><b>' + (avgGapH >= 24 ? (avgGapH / 24).toFixed(1) + '일' : avgGapH + '시간') + '</b></div>' +
+      '<div class="hs"><span>평균 발행 간격</span><b>' + (a.count > 1 ? (a.spanDays / (a.count - 1) >= 1 ? (a.spanDays / (a.count - 1)).toFixed(1) + '일' : Math.round(a.spanDays * 24 / (a.count - 1)) + '시간') : '-') + '</b></div>' +
       '<div class="hs"><span>발행한 날</span><b>' + a.activeDays + ' / ' + a.spanDays + '일</b></div>' +
-      '<div class="hs"><span>최다 요일</span><b>' + dowNames[bestDow] + '요일</b></div>' +
-      '<div class="hs"><span>연속 발행</span><b style="color:' + (streak >= 3 ? '#7dffb2' : 'inherit') + '">' + streak + '일</b></div>' +
-      '<div class="heat-scale"><span class="dim tiny">적음</span><i style="background:#0d1428"></i><i style="background:#1c4a66"></i><i style="background:#2f7fa8"></i><i style="background:#4fd6ff"></i><i style="background:linear-gradient(135deg,#7dffb2,#9d7cff)"></i><span class="dim tiny">많음</span></div>' +
-      '</div>' +
-      '</div>' +
+      '<div class="hs"><span>연속 발행</span><b style="color:' + (a.streak >= 3 ? '#059669' : 'inherit') + '">' + a.streak + '일</b></div>' +
+      '<div class="hs"><span>주제 집중도</span><b>' + Math.round(a.topCatShare * 100) + '%</b></div>' +
+      '<div class="heat-scale"><span class="dim tiny">적음</span><i style="background:#eef2f7"></i><i style="background:#dbeafe"></i><i style="background:#93c5fd"></i><i style="background:#3b82f6"></i><i style="background:#1d4ed8"></i><span class="dim tiny">많음</span></div>' +
+      '</div></div>' +
       '<p class="dim tiny" style="margin-top:10px">네이버 RSS는 최근 22편까지만 제공합니다. 히트맵은 수집된 기간만 채워집니다.</p>' +
       '</div>' +
 
       '<div class="grid-2">' +
       '<div class="card"><div class="card-head"><h3>제목 점수 TOP 5</h3></div><div class="postlist">' +
       top5.map((s, i) => postRow(s, i + 1)).join('') + '</div></div>' +
-      '<div class="card"><div class="card-head"><h3>개선 우선순위 5</h3></div><div class="postlist">' +
+      '<div class="card"><div class="card-head"><h3>개선이 필요한 글</h3></div><div class="postlist">' +
       low5.map((s, i) => postRow(s, i + 1)).join('') + '</div></div>' +
       '</div>' +
 
-      '<div class="card"><div class="card-head"><h3>인터랙티브 키워드 은하수</h3><span class="dim tiny">끌어서 이동 · 클릭하면 블루오션 랩으로</span></div>' +
+      '<div class="card">' +
+      '<div class="card-head"><h3>키워드 지도</h3><span class="dim tiny">끌어서 옮기기 · 누르면 블루오션 랩으로</span></div>' +
       '<div class="galaxy-box">' +
-      '<canvas id="galaxyCanvas" aria-label="키워드 은하수"></canvas>' +
-      '<div class="galaxy-hud">NODES <b id="gNodes">0</b> · LINKS <b id="gLinks">0</b></div>' +
+      '<canvas id="galaxyCanvas" aria-label="키워드 지도"></canvas>' +
+      '<div class="galaxy-hud">키워드 <b id="gNodes">0</b> · 연결 <b id="gLinks">0</b></div>' +
       '<div class="galaxy-tip" id="galaxyTip"></div>' +
       '</div>' +
       '<div class="chip-cloud" style="margin-top:12px">' + a.keywords.top.slice(0, 14).map(k =>
-        '<span class="kchip" data-kw="' + esc(k.word) + '">' + esc(k.word) + ' <b style="color:#4fd6ff">' + k.score.toFixed(0) + '</b></span>').join('') + '</div>' +
+        '<span class="kchip" data-kw="' + esc(k.word) + '">' + esc(k.word) + ' <b style="color:#2563eb">' + k.score.toFixed(0) + '</b></span>').join('') + '</div>' +
       '</div>';
 
     $('#scanResult').innerHTML = html;
     animateRing();
     $('#btnReport').addEventListener('click', saveReport);
+    $('#btnCopySummary').addEventListener('click', () => copy(BT.summaryText(a)));
     initGalaxy(a);
     $$('#scanResult .kchip').forEach(c => c.addEventListener('click', () => {
       $('#ltSeed').value = c.dataset.kw;
@@ -309,8 +317,10 @@
 
   function postRow(s, rank) {
     const cls = s.score >= 70 ? 'hi' : s.score >= 45 ? 'mid' : 'lo';
+    const badges = (s.badges || []).map(b => '<span class="pb ' + (b.ok ? 'ok' : 'no') + '">' + esc(b.t) + '</span>').join('');
     return '<div class="postrow"><span class="rank">' + rank + '</span>' +
-      '<span class="ti"><a href="' + esc(s.post.link) + '" target="_blank" rel="noopener" title="' + esc(s.post.title) + '">' + esc(s.post.title) + '</a></span>' +
+      '<span class="ti"><a href="' + esc(s.post.link) + '" target="_blank" rel="noopener" title="' + esc(s.post.title) + '">' + esc(s.post.title) + '</a>' +
+      '<div class="pbadges">' + badges + '</div></span>' +
       '<span class="sc ' + cls + '">' + s.score + '</span></div>';
   }
 
@@ -322,8 +332,8 @@
     btn.textContent = '생성 중…';
     try {
       const blob = await BT.charts.reportPNG(a);
-      BT.charts.downloadBlob(blob, 'blog-tower-' + a.id + '-' + BT.ymd(Date.now()).replace(/-/g, '') + '.png');
-      toast('리포트 카드 저장됨', 'ok');
+      BT.charts.downloadBlob(blob, 'todaylog-' + a.id + '-' + BT.ymd(Date.now()).replace(/-/g, '') + '.png');
+      toast('리포트 카드를 저장했습니다', 'ok');
     } catch (e) {
       toast('이미지 생성 실패: ' + e.message, 'err');
     } finally { btn.textContent = old; }
@@ -341,8 +351,7 @@
       runLongtail();
     });
     state.galaxy = g;
-    const hidden = document.hidden;
-    if (!hidden) g.show();
+    if (!document.hidden) g.show();
     $('#gNodes').textContent = Math.min(a.keywords.top.length, 28);
     $('#gLinks').textContent = a.keywords.links.length;
   }
@@ -353,13 +362,13 @@
   });
 
   /* ══════════════════════════════════════
-     2. 경쟁 DNA 배틀
+     2. 경쟁 DNA
      ══════════════════════════════════════ */
   function battleRowHTML(i, val, removable) {
     return '<div class="battle-row' + (i === 0 ? ' mine' : '') + '">' +
       '<span class="idx">' + (i === 0 ? '나' : i) + '</span>' +
       '<input type="text" data-bidx="' + i + '" placeholder="' + (i === 0 ? '내 블로그 ID' : '경쟁 블로그 ID ' + i) + '" value="' + esc(val || '') + '" spellcheck="false">' +
-      (removable ? '<button class="btn ghost sm" data-del="' + i + '" title="삭제">✕</button>' : '<span style="width:38px"></span>') +
+      (removable ? '<button class="btn ghost sm" data-del="' + i + '" title="삭제">✕</button>' : '<span style="width:34px"></span>') +
       '</div>';
   }
   function initBattleRows() {
@@ -422,7 +431,7 @@
       renderBattle(ok);
       setStatus('#battleStatus', '✅ ' + ok.length + '곳 비교 완료' + (results.some(r => r.error) ? ' · 실패: ' + results.filter(r => r.error).map(r => r.id).join(', ') : ''), 'ok');
     } catch (e) {
-      setStatus('#battleStatus', '⚠️ ' + esc(e.message) + '<div class="tiny" style="margin-top:5px;opacity:.8">' + results.filter(r => r.error).map(r => esc(r.id) + ': ' + esc(r.message)).join('<br>') + '</div>', 'error');
+      setStatus('#battleStatus', '⚠️ ' + esc(e.message) + '<div class="tiny" style="margin-top:5px;opacity:.85">' + results.filter(r => r.error).map(r => esc(r.id) + ': ' + esc(r.message)).join('<br>') + '</div>', 'error');
     } finally {
       loading(btn, false);
     }
@@ -463,8 +472,8 @@
 
     const cards = list.map((b, i) =>
       '<div class="battle-row" style="grid-template-columns:auto 1fr;cursor:default">' +
-      '<span class="idx" style="background:' + BT.charts.PALETTE[i % 5] + '22;color:' + BT.charts.PALETTE[i % 5] + '">' + (i === 0 ? '나' : i) + '</span>' +
-      '<div><b style="font-size:12.5px">' + esc(b.meta.title || b.id) + '</b><div class="dim tiny">주 ' + b.perWeek + '회 · ' + b.count + '편 · 총점 ' + b.total + ' (' + b.grade + ')</div></div>' +
+      '<span class="idx" style="background:' + BT.charts.PALETTE[i % 5] + '18;color:' + BT.charts.PALETTE[i % 5] + '">' + (i === 0 ? '나' : i) + '</span>' +
+      '<div><b style="font-size:13px">' + esc(b.meta.title || b.id) + '</b><div class="dim tiny">주 ' + b.perWeek + '회 · ' + b.count + '편 · 총점 ' + b.total + ' (' + b.grade + ')</div></div>' +
       '</div>').join('');
 
     $('#battleResult').innerHTML = '' +
@@ -510,34 +519,31 @@
 
   function renderWrite() {
     const blank = !WR.title.value.trim() && !WR.body.value.trim();
+    const C0 = 2 * Math.PI * 50;
+    const bar = $('#wDialBar');
+    bar.setAttribute('stroke-dasharray', C0.toFixed(1));
     if (blank) {
       $('#wCount').textContent = '0자 · 0문단';
       $('#wScore').textContent = '0';
       $('#wGrade').textContent = '—';
       $('#wGrade').style.color = 'inherit';
       $('#wVerdict').textContent = '제목과 본문을 입력하면 실시간으로 채점합니다.';
-      const C0b = 2 * Math.PI * 50;
-      const bb = $('#wDialBar');
-      bb.setAttribute('stroke-dasharray', C0b.toFixed(1));
-      bb.style.strokeDashoffset = C0b.toFixed(1);
+      bar.style.strokeDashoffset = C0.toFixed(1);
       $('#wBars').innerHTML = '';
-      $('#wRisks').innerHTML = '<div class="risk ok"><span class="lvl">대기</span><div><b>본문을 붙여넣으면 위험 신호를 스캔합니다</b><div class="dim tiny">키워드 과다 반복 · 과장 표현 · 외부 링크 · 문단 호흡 · 중복 문장</div></div></div>';
+      $('#wRisks').innerHTML = '<div class="risk"><span class="lvl">대기</span><div><b>본문을 붙여넣으면 위험 신호를 스캔합니다</b><div class="dim tiny">키워드 과다 반복 · 과장 표현 · 외부 링크 · 문단 호흡 · 중복 문장</div></div></div>';
       return;
     }
     const r = BT.scanManuscript(WR.title.value, WR.kw.value, WR.body.value);
     $('#wCount').textContent = BT.fmt(r.chars) + '자 · ' + r.paraCount + '문단' + (WR.body.value ? ' · 문단 평균 ' + r.avgPara + '자' : '');
     $('#wScore').textContent = r.total;
-    $('#wGrade').textContent = r.grade === 'D' && !WR.title.value && !WR.body.value ? '—' : '등급 ' + r.grade;
+    $('#wGrade').textContent = '등급 ' + r.grade;
     $('#wGrade').style.color = gradeColor(r.grade);
     $('#wVerdict').textContent = r.verdict;
-    const C0 = 2 * Math.PI * 50;
-    const bar = $('#wDialBar');
-    bar.setAttribute('stroke-dasharray', C0.toFixed(1));
     bar.style.strokeDashoffset = (C0 * (1 - r.total / 100)).toFixed(1);
-    bar.style.stroke = r.total >= 72 ? 'url(#gradDial)' : r.total >= 45 ? '#ffd166' : '#ff6b8a';
+    bar.style.stroke = r.total >= 72 ? 'url(#gradDial)' : r.total >= 45 ? '#d97706' : '#e11d48';
     $('#wBars').innerHTML = r.bars.map(b =>
-      '<div class="axis-row"><span class="name">' + b.name + '</span><span class="meter ' + meterClass(b.score) + '"><i style="width:' + b.score + '%"></i></span><span class="val">' + b.score + '</span></div>').join('') +
-      '<div class="axis-row"><span class="name">키워드 밀도</span><span class="meter ' + (r.density > 4.5 ? 'bad' : r.density > 3 ? 'warn' : 'good') + '"><i style="width:' + Math.min(100, r.density * 16) + '%"></i></span><span class="val">' + r.density + '</span></div>';
+      '<div class="axis-top"><span class="name">' + b.name + '</span><span class="meter ' + meterClass(b.score) + '"><i style="width:' + b.score + '%"></i></span><span class="val">' + b.score + '</span></div>').join('') +
+      '<div class="axis-top"><span class="name">키워드 밀도</span><span class="meter ' + (r.density > 4.5 ? 'bad' : r.density > 3 ? 'warn' : 'good') + '"><i style="width:' + Math.min(100, r.density * 16) + '%"></i></span><span class="val">' + r.density + '</span></div>';
     $('#wRisks').innerHTML = r.risks.slice(0, 6).map(x =>
       '<div class="risk ' + x.lvl + '"><span class="lvl">' + (x.lvl === 'danger' ? '위험' : x.lvl === 'warn' ? '주의' : '양호') + '</span>' +
       '<div><b>' + esc(x.t) + '</b><div class="dim tiny">' + esc(x.d) + '</div><div class="fix">→ ' + esc(x.fix) + '</div></div></div>').join('');
@@ -553,7 +559,7 @@
   }
 
   /* ══════════════════════════════════════
-     4. 키워드 블루오션
+     4. 블루오션
      ══════════════════════════════════════ */
   function renderKeywordTable() {
     const a = state.scan;
@@ -584,7 +590,7 @@
     const out = BT.longtail(seed);
     if (!out.length) { $('#ltResult').innerHTML = '<p class="dim small">시드 키워드를 입력하세요.</p>'; return; }
     $('#ltResult').innerHTML = out.map(k => '<span class="kchip" data-copy="' + esc(k) + '">' + esc(k) + '</span>').join('') +
-      '<span class="kchip" data-copy="' + esc(out.join('\n')) + '" style="border-color:rgba(125,255,178,.4);color:#b8ffd4">⧉ 전체 복사</span>';
+      '<span class="kchip" data-copy="' + esc(out.join('\n')) + '" style="border-color:#bfe9d4;color:#047857">전체 복사</span>';
     $$('#ltResult .kchip').forEach(c => c.addEventListener('click', () => copy(c.dataset.copy)));
   }
   $('#ltRun').addEventListener('click', runLongtail);
@@ -595,226 +601,134 @@
     const box = $('#svResult');
     if (!r) { box.innerHTML = '<p class="dim small">검색량과 문서수를 입력하면 계산됩니다.</p>'; return; }
     const pos = Math.max(3, Math.min(97, r.index));
-    box.innerHTML = '<div class="row" style="justify-content:space-between"><b style="font-size:15px;color:' + (r.color === 'blue' ? '#7dffb2' : r.color === 'mid' ? '#ffd166' : '#ff6b8a') + '">' + r.grade + '</b>' +
+    box.innerHTML = '<div class="row" style="justify-content:space-between"><b style="font-size:16px;color:' + (r.color === 'blue' ? '#059669' : r.color === 'mid' ? '#d97706' : '#e11d48') + '">' + r.grade + '</b>' +
       '<span class="dim tiny">지수 ' + r.index + ' · 비율 ' + (r.ratio * 100).toFixed(2) + '%</span></div>' +
       '<div class="sv-gauge"><i style="left:' + pos + '%"></i></div>' +
-      '<p class="small" style="margin:8px 0 0;color:#c8d6f5">' + esc(r.advice) + '</p>';
+      '<p class="small" style="margin:10px 0 0;color:#334155">' + esc(r.advice) + '</p>';
   }
   ['#svVolume', '#svDocs'].forEach(s => $(s).addEventListener('input', runSat));
 
   /* ══════════════════════════════════════
-     5. 게이트 · 관리자 · 설정
+     초대 코드 게이트 (전역 잠금 · 서명 코드)
      ══════════════════════════════════════ */
-  function lockChip() {
-    const chip = $('#lockChip');
-    const on = !!CFG.lock;
-    chip.textContent = on ? '🔐 승인 코드 잠금' : '🔓 테스트 모드';
-    chip.classList.toggle('locked', on);
-    $('#lockToggle').checked = on;
-    $('#modeChip').textContent = on ? '잠금' : '공개';
-    $('#modeChip').style.color = on ? '#ffc2d0' : '#b8ffd4';
-  }
+  const PASS_KEY = 'bt.pass';
 
-  function isAdmin() {
-    return state.admin || sessionStorage.getItem('bt.admin') === '1';
-  }
-  function setAdmin(on) {
-    state.admin = on;
-    if (on) sessionStorage.setItem('bt.admin', '1'); else sessionStorage.removeItem('bt.admin');
-    $('#adminState').textContent = on ? '열림 — 이 탭에서만 유지' : '잠김 — 주소에 ?admin=1 또는 로고 5연타';
-  }
-
-  function codeAlphabet() { return 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; }
-  function newCode() {
-    const A = codeAlphabet();
-    const blk = () => Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');
-    return 'BT-' + blk() + '-' + blk();
-  }
-  function renderCodes() {
-    const list = CFG.codes || [];
-    const box = $('#codeList');
-    if (!list.length) { box.innerHTML = '<p class="dim small" style="margin-top:10px">발급된 코드가 없습니다.</p>'; return; }
-    box.innerHTML = list.slice().reverse().map(c => {
-      const expired = c.exp && Date.now() > c.exp;
-      return '<div class="code-item' + (expired ? ' used' : '') + '"><div><div class="c">' + esc(c.c) + '</div>' +
-        '<div class="m">' + esc(c.label || '라벨 없음') + ' · ' + (c.exp ? BT.niceDate(c.exp) + '까지' : '무기한') + (expired ? ' · 만료' : '') + (c.usedAt ? ' · 사용됨' : '') + '</div></div>' +
-        '<button class="btn ghost sm" data-copy="' + esc(c.c) + '">복사</button>' +
-        '<button class="x" data-delcode="' + esc(c.c) + '" title="삭제">✕</button></div>';
-    }).join('');
-    $$('#codeList [data-copy]').forEach(b => b.addEventListener('click', () => copy(b.dataset.copy)));
-    $$('#codeList [data-delcode]').forEach(b => b.addEventListener('click', () => {
-      CFG.codes = CFG.codes.filter(x => x.c !== b.dataset.delcode);
-      cfgSave(CFG); renderCodes(); toast('코드 삭제됨');
-    }));
-  }
-
-  $('#lockToggle').addEventListener('change', e => {
-    if (!isAdmin() && CFG.lock) { e.target.checked = true; toast('관리자 모드에서만 변경할 수 있습니다', 'err'); return; }
-    CFG.lock = e.target.checked;
-    cfgSave(CFG); lockChip();
-    if (CFG.lock) setAdmin(true);
-    toast(CFG.lock ? '승인 코드 잠금을 켰습니다 · ?admin=1로 관리' : '공개 모드로 전환했습니다', 'ok');
-  });
-  $('#btnAdminOn').addEventListener('click', () => {
-    setAdmin(true);
-    toast('관리자 모드 열림 (이 탭에서만)', 'ok');
-  });
-  $('#codeGen').addEventListener('click', () => {
-    const days = Number($('#codeDays').value);
-    const c = { c: newCode(), label: $('#codeLabel').value.trim(), created: Date.now(), exp: days ? Date.now() + days * 86400000 : 0, usedAt: 0 };
-    CFG.codes = (CFG.codes || []).concat([c]);
-    if (CFG.codes.length > 30) CFG.codes = CFG.codes.slice(-30);
-    cfgSave(CFG);
-    $('#codeLabel').value = '';
-    renderCodes();
-    copyPlain(c.c).then(ok => toast('코드 생성 · ' + c.c + (ok ? ' (복사됨)' : ''), 'ok'));
-  });
-  $('#codePurge').addEventListener('click', () => {
-    const before = (CFG.codes || []).length;
-    CFG.codes = (CFG.codes || []).filter(c => !c.exp || Date.now() <= c.exp);
-    cfgSave(CFG); renderCodes();
-    toast('만료 코드 ' + (before - CFG.codes.length) + '개 정리');
-  });
-  $('#codeCopyAll').addEventListener('click', () => {
-    const txt = (CFG.codes || []).map(c => c.c + '\t' + (c.label || '') + '\t' + (c.exp ? BT.ymd(c.exp) + '까지' : '무기한')).join('\n');
-    if (!txt) { toast('복사할 코드가 없습니다', 'err'); return; }
-    copy(txt);
-  });
-
-  $('#workerSave').addEventListener('click', () => {
-    const v = $('#workerUrl').value.trim();
-    CFG.workerUrl = v;
-    cfgSave(CFG);
-    $('#workerState').textContent = v ? '설정됨 — RSS 조회가 Worker를 먼저 거칩니다.' : '미설정 — 공개 프록시(rss2json)로 조회합니다.';
-    toast(v ? 'Worker 주소 저장됨' : 'Worker를 끄고 공개 프록시로 조회합니다', 'ok');
-  });
-  $('#workerTest').addEventListener('click', async () => {
-    const v = $('#workerUrl').value.trim().replace(/\/+$/, '');
-    if (!v) { toast('Worker 주소를 먼저 입력하세요', 'err'); return; }
-    const btn = $('#workerTest');
-    loading(btn, true);
+  async function apiGet(path, ms) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms || 7000);
     try {
-      const r = await fetch(v + '/health', { cache: 'no-store' });
-      const t = await r.text();
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      let j = null; try { j = JSON.parse(t); } catch (e) { }
-      $('#workerState').textContent = '연결됨 · ' + (j ? JSON.stringify(j).slice(0, 120) : t.slice(0, 120));
-      toast('Worker 연결 성공', 'ok');
-    } catch (e) {
-      $('#workerState').textContent = '연결 실패 — ' + e.message + ' (주소·배포 상태 확인)';
-      toast('Worker 연결 실패', 'err');
-    } finally { loading(btn, false); }
-  });
-
-  $('#clearCache').addEventListener('click', () => { BT.clearFeedCache(); toast('진단 캐시를 비웠습니다', 'ok'); });
-  $('#exportData').addEventListener('click', () => {
-    const data = JSON.stringify({ config: CFG, exported: new Date().toISOString() }, null, 2);
-    BT.charts.downloadBlob(new Blob([data], { type: 'application/json' }), 'blog-tower-config.json');
-    toast('설정 파일 저장됨', 'ok');
-  });
-  $('#importData').addEventListener('click', () => {
-    const inp = document.createElement('input');
-    inp.type = 'file'; inp.accept = '.json,application/json';
-    inp.onchange = () => {
-      const f = inp.files && inp.files[0];
-      if (!f) return;
-      const rd = new FileReader();
-      rd.onload = () => {
-        try {
-          const o = JSON.parse(rd.result);
-          if (o.config) { CFG = Object.assign(defaultCfg(), o.config); cfgSave(CFG); applyConfig(); toast('설정을 가져왔습니다', 'ok'); }
-          else throw new Error('config 키 없음');
-        } catch (e) { toast('가져오기 실패: ' + e.message, 'err'); }
-      };
-      rd.readAsText(f);
-    };
-    inp.click();
-  });
-  $('#resetAll').addEventListener('click', async () => {
-    const ok = await confirmModal('전체 초기화', '승인 코드·Worker 주소·진단 캐시가 모두 지워지고 공개 모드로 돌아갑니다. 계속할까요?');
-    if (!ok) return;
-    Object.keys(localStorage).filter(k => k.startsWith('bt.')).forEach(k => localStorage.removeItem(k));
-    CFG = defaultCfg(); applyConfig();
-    toast('초기화 완료', 'ok');
-  });
-
-  /* 게이트 */
-  function showGate(on) {
-    const g = $('#gate');
-    g.classList.toggle('hidden', !on);
-    g.setAttribute('aria-hidden', on ? 'false' : 'true');
-    if (on) setTimeout(() => $('#gateCode').focus(), 60);
+      const r = await fetch(API + path, { cache: 'no-store', signal: ctl.signal });
+      const j = await r.json().catch(() => null);
+      return { ok: r.ok, status: r.status, body: j };
+    } finally { clearTimeout(t); }
   }
-  $('#gateForm').addEventListener('submit', e => {
+
+  function normCode(v) {
+    let s = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (s.indexOf('BT') !== 0) s = 'BT' + s;
+    const b = s.slice(2);
+    if (b.length !== 16) return String(v || '').trim().toUpperCase();
+    return 'BT-' + b.slice(0, 4) + '-' + b.slice(4, 8) + '-' + b.slice(8, 12) + '-' + b.slice(12, 16);
+  }
+  function loadPass() {
+    try { return JSON.parse(localStorage.getItem(PASS_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function savePass(code, exp) {
+    try { localStorage.setItem(PASS_KEY, JSON.stringify({ code: code, exp: exp || 0, at: Date.now() })); } catch (e) { }
+  }
+  function showGate(msg) {
+    const g = $('#gate');
+    g.classList.remove('hidden');
+    g.setAttribute('aria-hidden', 'false');
+    if (msg) { $('#gateMsg').textContent = msg; $('#gateMsg').classList.remove('ok'); }
+    setTimeout(() => { const el = $('#gateCode'); if (el) el.focus(); }, 80);
+  }
+  function hideGate() {
+    const g = $('#gate');
+    g.classList.add('hidden');
+    g.setAttribute('aria-hidden', 'true');
+  }
+  function cleanUrl() {
+    try { history.replaceState(null, '', location.pathname); } catch (e) { }
+  }
+  const REASON = {
+    expired: '만료됐습니다', revoked: '사용이 중지됐습니다', invalid: '올바르지 않습니다',
+    format: '형식이 올바르지 않습니다', unknown: '확인할 수 없습니다'
+  };
+
+  async function unlockByCode(code) {
+    try {
+      const r = await apiGet('/verify?code=' + encodeURIComponent(code));
+      const b = r.body || {};
+      if (b.ok) { savePass(b.code || code, b.exp || 0); hideGate(); cleanUrl(); toast('승인되었습니다. 입장합니다.', 'ok'); return true; }
+      return { reason: b.reason || 'unknown' };
+    } catch (e) {
+      return { reason: 'network' };
+    }
+  }
+
+  $('#gateForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const v = $('#gateCode').value.trim().toUpperCase();
+    const raw = $('#gateCode').value.trim();
+    if (!raw) return;
+    const btn = $('#gateBtn');
     const msg = $('#gateMsg');
-    const c = (CFG.codes || []).find(x => x.c === v || x.c.replace(/-/g, '') === v.replace(/-/g, ''));
-    if (!c) { msg.textContent = '등록되지 않은 코드입니다.'; msg.classList.remove('ok'); return; }
-    if (c.exp && Date.now() > c.exp) { msg.textContent = '만료된 코드입니다. 새 코드를 받아 주세요.'; msg.classList.remove('ok'); return; }
-    c.usedAt = c.usedAt || Date.now();
-    cfgSave(CFG);
-    sessionStorage.setItem('bt.unlocked', '1');
-    state.unlocked = true;
-    msg.textContent = '승인되었습니다. 입장합니다…'; msg.classList.add('ok');
-    setTimeout(() => showGate(false), 420);
+    loading(btn, true);
+    msg.classList.remove('ok');
+    msg.textContent = '확인 중…';
+    const out = await unlockByCode(normCode(raw));
+    loading(btn, false);
+    if (out === true) { msg.textContent = '승인되었습니다. 입장합니다…'; msg.classList.add('ok'); return; }
+    if (out.reason === 'network') { msg.textContent = '지금은 코드를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.'; return; }
+    msg.textContent = '이 코드는 ' + (REASON[out.reason] || '확인할 수 없습니다') + '. 새 코드를 받아 주세요.';
+    $('#gateCode').select();
   });
+
+  async function gateCheck() {
+    const qs = new URLSearchParams(location.search);
+    const codeParam = (qs.get('code') || '').trim();
+    let st;
+    try {
+      const r = await apiGet('/state', 5000);
+      st = r.body;
+    } catch (e) { return; } // 확인이 안 되면 공개 모드로 동작(fail-open)
+    if (!st || !st.ok) return;
+    if (!st.lock) { if (codeParam) cleanUrl(); return; }
+    if (codeParam) {
+      const out = await unlockByCode(normCode(codeParam));
+      if (out !== true) showGate('이 초대 링크는 ' + (REASON[out.reason] || '확인할 수 없습니다') + '. 새 코드를 받아 주세요.');
+      return;
+    }
+    const pass = loadPass();
+    if (pass && pass.code) {
+      if (pass.exp && Date.now() > pass.exp + 86400000) { /* 만료 — 다시 확인 */ }
+      else {
+        const out = await unlockByCode(pass.code);
+        if (out === true) return;
+      }
+    }
+    showGate('');
+  }
 
   /* ══════════════════════════════════════
      부팅
      ══════════════════════════════════════ */
-  function applyConfig() {
-    lockChip();
-    const savedWorker = localStorage.getItem('bt.workerUrl');
-    const workerOff = savedWorker === 'off';
-    $('#workerUrl').value = workerOff ? '' : (CFG.workerUrl || BT.DEFAULT_WORKER_URL || '');
-    $('#workerState').textContent = workerOff
-      ? '미설정 — 공개 프록시(rss2json)로 조회합니다.'
-      : (CFG.workerUrl ? '설정됨 — RSS 조회가 Worker를 먼저 거칩니다.' : '기본 Worker(' + (BT.DEFAULT_WORKER_URL || '') + ')로 조회합니다.');
-    renderCodes();
-  }
-
   function boot() {
-    const qs = new URLSearchParams(location.search);
-    if (qs.get('admin') === '1') {
-      setAdmin(true);
-      switchTab('settings');
-      toast('관리자 모드로 열렸습니다', 'ok');
-    }
-    if (sessionStorage.getItem('bt.admin') === '1') state.admin = true;
-    applyConfig();
-    setAdmin(isAdmin());
-    if (CFG.lock && !isAdmin() && sessionStorage.getItem('bt.unlocked') !== '1') showGate(true);
-
-    // 로고 5연타 → 관리자
-    let taps = 0, tapT = 0;
-    $('#brand').addEventListener('click', () => {
-      const now = Date.now();
-      if (now - tapT > 1200) taps = 0;
-      tapT = now; taps++;
-      if (taps >= 5) {
-        taps = 0;
-        if (!isAdmin()) { setAdmin(true); toast('관리자 모드 열림', 'ok'); switchTab('settings'); }
-        else toast('이미 관리자 모드입니다');
-      }
-    });
-
-    // 기본 배틀 행 + 원고 초기 상태
     initBattleRows();
     renderWrite();
     renderVariants();
     $('#svResult').innerHTML = '<p class="dim small">검색량과 문서수를 입력하면 계산됩니다.</p>';
     $('#ltResult').innerHTML = '';
     setStatus('#scanStatus', null);
+    gateCheck();
 
-    // 단축키: / 포커스
     document.addEventListener('keydown', e => {
       if (e.key === '/' && !/input|textarea/i.test(document.activeElement.tagName)) {
         e.preventDefault();
         switchTab('scan');
         $('#blogInput').focus();
       }
-      if (e.key === 'Escape') { $('#modal').classList.add('hidden'); }
+      if (e.key === 'Escape') $('#modal').classList.add('hidden');
     });
   }
 

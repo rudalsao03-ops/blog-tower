@@ -1,74 +1,98 @@
-# 🛸 오늘의기록 · 블로그 관제탑 (BLOG CONTROL TOWER)
+# 🛸 오늘의기록 · 블로그 관제탑
 
-네이버 블로그를 **공개 RSS만으로** 진단하는 경량 웹앱입니다.
-로그인·비밀번호·유료 결제 없이, 블로그 ID 하나로 6축 건강도·발행 리듬·제목 체질·키워드 구조를 한 화면에 올려 줍니다.
+네이버 블로그를 **공개 RSS만으로** 진단하는 경량 웹앱입니다. 로그인·결제 없이 블로그 ID 하나로
+6축 건강도, **점수 근거와 개선 처방**, 경쟁 비교, 원고 점검, 키워드 블루오션, **발행 골든타임**을 정리합니다.
 
-- **공개 주소(Cloudflare Pages)**: https://todaylog.pages.dev/
-- **API Worker**: https://todaylog-api.1029z.workers.dev (RSS 중계 · 기본 연결됨)
+- **손님 화면**: https://todaylog.pages.dev/
+- **관리자 콘솔**: https://todaylog.pages.dev/admin
+- **API Worker**: https://todaylog-api.1029z.workers.dev
 - **보조 주소(GitHub Pages)**: https://rudalsao03-ops.github.io/blog-tower/
-- **기술**: 순수 HTML + CSS + Vanilla JS (외부 라이브러리 0개, 폰트·CDN 의존 없음)
-- **렌더링**: 탭 5개 중 1개만 DOM에 활성화 → 스크롤·렉 없음. 그래프는 SVG, 은하수는 Canvas2D(보이는 동안에만 rAF).
+- 순수 HTML + CSS + Vanilla JS (외부 라이브러리 0개) · 라이트 모던 테마 · 탭 1개만 DOM 활성화
 
-## 5개 탭
+## 손님 화면 (4개 탭)
 
 | 탭 | 하는 일 |
 |---|---|
-| 🎯 **X-Ray 진단** | 블로그 ID/주소 → RSS 조회 → 6축 레이더 · 12주 발행 히트맵 · 제목 체질 4신호 · 글별 제목 점수 TOP/하위 · 인터랙티브 키워드 은하수 · **리포트 PNG 저장** |
-| 🧬 **경쟁 DNA** | 내 블로그 + 경쟁 최대 3곳 동시 조회 → 레이더 겹쳐 그리기 · 항목별 승패 · 격차 요약 문장 |
-| ✍️ **원고 X-Ray** | 제목·목표 키워드·본문 실시간 채점 + 저품질/어뷰징 위험 스캔 + **제목 5종 변주**(숫자·비교·체크리스트·질문·결론선행) 원클릭 복사 |
-| 🔭 **블루오션 랩** | 내 블로그 키워드 빈도/제목 앞배치 실측 · 롱테일 조합기 · 포화도(경쟁 강도) 계산기 |
-| 🔐 **승인·설정** | 당근 승인 코드 잠금 on/off · 초대 코드 발급·만료 관리 · Cloudflare Workers 연결 |
+| 🎯 **X-Ray 진단** | 종합 진단 코멘트(감점 Top2·강점 Top2) → 6축 레이더 → **축별 가점/감점 근거 + 처방** → 발행 골든타임 → 12주 히트맵 → 글별 제목 점수(근거 배지) → 키워드 지도 → **리포트 PNG · 요약 복사** |
+| 🧬 **경쟁 DNA** | 내 블로그 + 경쟁 최대 3곳 → 레이더 오버레이 · 항목별 승패 · 격차 문장 |
+| ✍️ **원고 X-Ray** | 제목·키워드·본문 실시간 채점 + 어뷰징/저품질 위험 스캔 + 제목 5종 변주 |
+| 🔭 **블루오션** | 키워드 빈도·제목 앞배치 실측 · 롱테일 조합기 · 포화도 계산기 |
 
-## RSS를 어떻게 읽나 (CORS 대응)
+**손님 화면에는 관리자 요소가 없습니다.** 설정 탭, 모드/잠금 칩, `?admin=1` 우회, 로고 연타 진입을 모두 제거했습니다.
+잠금이 켜져 있으면 초대 코드 입력창만 뜨고, `?code=BT-…` 링크로 접속하면 자동으로 검증·입장합니다.
 
-네이버 `rss.blog.naver.com/{id}.xml` 은 **CORS 헤더가 없어** 브라우저에서 직접 `fetch` 하면 실패합니다.
-그래서 다음 순서로 자동 폴백합니다.
+## 관리자 콘솔 (`/admin`)
 
-1. Cloudflare Worker (설정에 주소를 넣은 경우)
-2. 직접 조회 (환경에 따라 성공)
-3. `api.rss2json.com` JSON 변환 프록시
-4. `api.allorigins.win` / `api.codetabs.com` XML 프록시
-5. 실패 시 → **XML 직접 붙여넣기** (RSS 원문 열기 → Ctrl+A → 복사 → 붙여넣기)
+- **비밀번호 잠금**: 입력한 비밀번호의 **SHA-256 해시만** 코드에 있습니다
+  (`admin/admin.js`의 `ADMIN_HASH`). 원문은 코드·주석·커밋 어디에도 없습니다.
+  화면 확인은 `crypto.subtle.digest('SHA-256', …)`, 서버 확인은 Worker의 `ADMIN_HASH` 환경 변수로 이중 검증합니다.
+- **당근 승인 잠금 ON/OFF**: Worker + KV(`BT_CODES`)에 저장 → **모든 방문자 기기에 즉시 동기화**
+- **초대 코드 발급**: 만료(1일/7일/30일/무기한) + 메모 → `BT-XXXX-XXXX-XXXX-XXXX` + `?code=` 링크 원클릭 복사
+- **발급 내역**: 링크 복사 · 삭제(폐기) · 만료 정리
+- **연결 상태**: Worker / KV / 코드 서명 / 현재 잠금 표시
+- 손님 화면 열기 · 로그아웃
 
-성공한 응답은 30분간 localStorage에 캐시되어 재조회가 즉시 뜹니다.
+### 서명된 초대 코드 (Self-verifying)
 
-> `todaylog.pages.dev` 빌드에는 **기본 Worker(`https://todaylog-api.1029z.workers.dev`)** 가 연결되어 있어, 별도 설정 없이 네이버 RSS를 원문 XML(태그 포함)로 받아옵니다. `🔐 승인·설정`에서 주소를 비우고 저장하면 공개 프록시(rss2json)로 폴백합니다.
-
-## 당근 승인 코드 잠금
-
-기본값은 **테스트/공개 모드**입니다. `🔐 승인·설정` 탭에서
-
-1. **당근 승인 코드 잠금** 스위치를 켜고
-2. 받는 사람 라벨 + 만료 기간(1/7/30일·무기한)을 골라 **초대 코드 생성** → `BT-XXXX-XXXX` 형식 코드가 발급·복사됩니다.
-
-방문자는 그 코드를 넣어야 들어옵니다. 관리자는 주소에 `?admin=1` 을 붙이거나 로고를 5번 연타하면 항상 통과합니다.
-
-> ⚠️ 이 잠금은 브라우저 저장소(localStorage) 기반 **간이 잠금**입니다. 소스를 열면 우회할 수 있습니다.
-> 유료 배포·완전 잠금이 필요해지면 아래 Workers로 옮기세요.
-
-## Cloudflare Workers로 100% 서버 잠금 (선택)
-
-`worker.js` 를 Cloudflare Workers에 배포하면 ① RSS 중계(프록시 실패 해결) ② 서버 검증 코드 잠금이 됩니다.
-
-```bash
-npm i -g wrangler
-wrangler deploy worker.js --name todaylog-api
-# 환경 변수 ACCESS_CODE=BT-XXXX-XXXX 또는 KV 바인딩 BT_CODES 지정
+```
+BT-ABCD-EFGH-IJKL-MNOP
+   └──┬──┘ └┬─┘ └──┬─┘
+   만료일   난수   서명(HMAC-SHA256 → 32bit)
+   (base32, epoch day)
 ```
 
-> 현재 이 계정에는 `todaylog-api` 워커가 대시보드에서 배포되어 있습니다 → `https://todaylog-api.1029z.workers.dev`
-> 확인: `/health` `{"ok":true,"service":"blog-tower","locked":false}` · `/rss?id=rudalsao` RSS 원문(46KB, item 22 · tag 22)
+- 만료일과 서명이 **코드 안에** 들어 있어 DB 조회 없이 검증됩니다(발급 내역은 관리 편의용 기록).
+- 검증은 Worker의 `/verify`가 `BT_SECRET`으로 서명을 다시 계산해 비교합니다(어느 브라우저에서든 동일).
+- 만료 여부는 코드만으로도 계산되며, 삭제한 코드는 `rev:` 목록으로 폐기되어 재사용할 수 없습니다.
 
-배포 후 앱의 `🔐 승인·설정 → Cloudflare Workers 연결` 에 `https://todaylog-api.1029z.workers.dev` 를 넣고 **연결 테스트**를 누르면 `/health` 로 확인됩니다.
+## Worker 설정 (필수)
 
-## 데이터·프라이버시
+| 종류 | 이름 | 설명 |
+|---|---|---|
+| KV 바인딩 | `BT_CODES` | 잠금 상태 · 발급 내역 · 폐기 목록 |
+| Secret | `BT_SECRET` | 코드·토큰 HMAC 서명키 (임의의 긴 문자열) |
+| Secret | `ADMIN_HASH` | 관리자 비밀번호의 SHA-256 해시(hex 소문자) |
 
-- 모든 설정·캐시는 **사용자 브라우저(localStorage)** 에만 저장됩니다. 서버로 전송하지 않습니다.
-- 조회하는 것은 `rss.blog.naver.com` 의 공개 피드뿐이며, 로그인·스크랩·비공개 글은 읽지 않습니다.
-- 리포트 PNG는 브라우저에서 Canvas로 그려 바로 다운로드됩니다(업로드 없음).
+`worker.js`를 `todaylog-api`에 배포하고 위 3개를 연결하면 끝입니다.
+
+### 엔드포인트
+
+```
+GET    /health                 → { ok, kv, signed, adminReady, lock }
+GET    /state                  → { lock }          방문자 잠금 확인
+GET    /verify?code=BT-…       → { ok, exp } | { ok:false, reason }
+POST   /admin/login  { pin }   → { token }         (12시간 서명 토큰)
+POST   /admin/lock   { lock }  → { lock }
+GET    /admin/codes            → { codes:[…] }
+POST   /admin/codes  { days, label } → { code, exp }
+DELETE /admin/codes?code=…     → { ok }
+GET    /rss?id=rudalsao        → 네이버 RSS XML (CORS 허용 · 10분 캐시)
+```
+
+## RSS 수집 경로
+
+네이버 `rss.blog.naver.com/{id}.xml` 은 CORS 헤더가 없어 브라우저 직접 조회가 막힙니다. 다음 순서로 폴백합니다.
+
+1. Worker 중계(`/rss`) 2. 직접 조회 3. `api.rss2json.com` 4. `allorigins` / `codetabs` 5. **XML 직접 붙여넣기**
+
+성공 응답은 30분간 localStorage에 캐시됩니다.
+
+## 배포
+
+```bash
+# 정적 사이트 = Cloudflare Pages(todaylog) Direct Upload
+# Worker       = dash.cloudflare.com → Workers & Pages → todaylog-api → Edit code → Deploy
+```
 
 ## 알려진 한계
 
-- 네이버 RSS는 **최근 22편**만 제공합니다. 12주 히트맵은 수집된 기간만 채워집니다.
+- 네이버 RSS는 **최근 22편**만 제공합니다. 히트맵·골든타임은 수집된 기간/시각만 반영합니다.
 - 검색량·문서수는 공개 API가 없어 포화도 계산기에 직접 입력합니다.
-- RSS 프록시는 공개 서비스라 간헐적으로 막힐 수 있습니다. 그때는 XML 붙여넣기 또는 Worker를 쓰세요.
+- 관리자 비밀번호가 6자리 숫자인 경우 해시가 짧아 대입 공격에 취약합니다. `/admin`은 `robots: noindex`이며,
+  Worker 로그인에는 IP 기준 10회/10분 시도 제한이 걸려 있습니다. 더 강한 보호가 필요하면 더 긴 비밀번호로 바꾸세요.
+
+## 데이터·프라이버시
+
+- 설정·진단 캐시는 **브라우저(localStorage)** 에만 저장됩니다. 서버로 보내지 않습니다.
+- 조회 대상은 `rss.blog.naver.com` 공개 피드뿐입니다(로그인·비공개 글 접근 없음).
+- 리포트 PNG는 브라우저 Canvas로 그려 바로 다운로드합니다(업로드 없음).
