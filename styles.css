@@ -447,3 +447,17 @@ table.kwt tr:hover td{background:rgba(120,180,255,.04)}
 .heatmap-svg{width:100%;height:auto;display:block;max-width:420px}
 .score-ring svg{width:100%;height:100%}
 #reportCanvas{pointer-events:none}
+
+/* ── 히트맵 카드 레이아웃 ── */
+.grid-2{align-items:start}
+.heat-flex{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.heat-flex .heatwrap{flex:1 1 340px;min-width:260px}
+.heatmap-svg{max-width:100%}
+.heat-stats{flex:1 1 200px;min-width:190px;display:flex;flex-direction:column;gap:0}
+.heat-stats .hs{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid rgba(120,180,255,.08);font-size:12.5px}
+.heat-stats .hs:last-of-type{border-bottom:none}
+.heat-stats .hs span{color:var(--dim)}
+.heat-stats .hs b{font-variant-numeric:tabular-nums}
+.heat-stats .heat-scale{display:flex;align-items:center;gap:4px;margin-top:8px;font-size:10.5px;color:var(--dim2)}
+.heat-stats .heat-scale i{width:13px;height:13px;border-radius:3px;display:inline-block}
+@media(max-width:720px){.heat-flex{gap:12px}}

@@ -266,14 +266,17 @@
       '</div></div>' +
 
       '<div class="card"><div class="card-head"><h3>발행 리듬 · 12주 히트맵</h3><span class="dim tiny">최근 12주 · 최대 4편/일</span></div>' +
+      '<div class="heat-flex">' +
       '<div class="heatwrap">' + BT.charts.heatmapSVG(a.heat) + '</div>' +
-      '<div class="row" style="gap:16px;margin-top:12px;flex-wrap:wrap">' +
-      '<span class="badge">평균 간격 ' + (avgGapH >= 24 ? (avgGapH / 24).toFixed(1) + '일' : avgGapH + '시간') + '</span>' +
-      '<span class="badge">발행일 ' + a.activeDays + '/' + a.spanDays + '일</span>' +
-      '<span class="badge">최다 ' + dowNames[bestDow] + '요일</span>' +
-      '<span class="badge ' + (streak >= 3 ? 'green' : '') + '">연속 ' + streak + '일</span>' +
+      '<div class="heat-stats">' +
+      '<div class="hs"><span>평균 발행 간격</span><b>' + (avgGapH >= 24 ? (avgGapH / 24).toFixed(1) + '일' : avgGapH + '시간') + '</b></div>' +
+      '<div class="hs"><span>발행한 날</span><b>' + a.activeDays + ' / ' + a.spanDays + '일</b></div>' +
+      '<div class="hs"><span>최다 요일</span><b>' + dowNames[bestDow] + '요일</b></div>' +
+      '<div class="hs"><span>연속 발행</span><b style="color:' + (streak >= 3 ? '#7dffb2' : 'inherit') + '">' + streak + '일</b></div>' +
+      '<div class="heat-scale"><span class="dim tiny">적음</span><i style="background:#0d1428"></i><i style="background:#1c4a66"></i><i style="background:#2f7fa8"></i><i style="background:#4fd6ff"></i><i style="background:linear-gradient(135deg,#7dffb2,#9d7cff)"></i><span class="dim tiny">많음</span></div>' +
       '</div>' +
-      '<p class="dim tiny" style="margin-top:8px">네이버 RSS는 최근 22편까지만 제공합니다. 히트맵은 수집된 기간만 채워집니다.</p>' +
+      '</div>' +
+      '<p class="dim tiny" style="margin-top:10px">네이버 RSS는 최근 22편까지만 제공합니다. 히트맵은 수집된 기간만 채워집니다.</p>' +
       '</div>' +
 
       '<div class="grid-2">' +
