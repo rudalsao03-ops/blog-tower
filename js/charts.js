@@ -376,7 +376,7 @@
 
     // 헤더
     c.fillStyle = '#8b98bd'; c.font = '600 20px ' + F; c.textAlign = 'left';
-    c.fillText('당신의기록 · 블로그 관제탑', 64, 82);
+    c.fillText('오늘의기록 · 블로그 관제탑', 64, 82);
     c.fillStyle = 'rgba(120,180,255,.35)'; c.fillRect(64, 100, 120, 2);
     c.fillStyle = '#e8eeff'; c.font = '800 46px ' + F;
     const title = (a.meta.title || a.id || '블로그').slice(0, 26);
@@ -490,7 +490,7 @@
     });
 
     c.fillStyle = '#4f5b7d'; c.font = '600 18px ' + F; c.textAlign = 'left';
-    c.fillText('🛸 당신의기록 · 블로그 관제탑', 64, H - 42);
+    c.fillText('🛸 오늘의기록 · 블로그 관제탑', 64, H - 42);
     c.textAlign = 'center';
     c.fillStyle = '#3d4869'; c.font = '400 16px ' + F;
     c.fillText('공개 RSS 기반 자동 진단 · ' + BT.ymd(Date.now()), W / 2, H - 42);
