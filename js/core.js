@@ -25,6 +25,8 @@
   BT.parseBlogInput = function (raw) {
     let s = String(raw || '').trim();
     if (!s) return null;
+    const bid = s.match(/[?&]blogId=([A-Za-z0-9_\-]+)/i);
+    if (bid) return bid[1];
     s = s.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
     let m = s.match(/^(?:m\.)?blog\.naver\.com\/([A-Za-z0-9_\-]+)/i);
     if (m) return m[1];
@@ -420,7 +422,8 @@
       });
     });
 
-    const top = arr.filter(o => o.score >= 3 && o.word.length >= 2 && o.docs >= 2).slice(0, limit);
+    let top = arr.filter(o => o.score >= 3 && o.word.length >= 2 && o.docs >= 2).slice(0, limit);
+    if (top.length < 8) top = arr.filter(o => o.score >= 2 && o.word.length >= 2).slice(0, limit);
     top.forEach(o => { if (!o.docs) o.docs = 1; });
 
     // 동시 등장(은하수 링크): 상위 28개
@@ -485,8 +488,8 @@
   BT.scanManuscript = function (title, keywordRaw, body) {
     title = String(title || '').trim();
     body = String(body || '');
-    const kws = BT.tokens(keywordRaw).concat(String(keywordRaw || '').split(/[,\s]+/).map(s => s.trim()).filter(s => s.length >= 2));
-    const keywords = Array.from(new Set(kws)).slice(0, 8);
+    const kws = BT.tokens(keywordRaw).concat(String(keywordRaw || '').split(/[,\s]+/).map(s => s.trim()).filter(s => s.length >= 2 && !/^\d+$/.test(s)));
+    const keywords = Array.from(new Set(kws)).filter(k => k.length >= 2).slice(0, 8);
 
     const chars = body.replace(/\s/g, '').length;
     const lines = body.split(/\n+/).map(s => s.trim()).filter(Boolean);

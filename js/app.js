@@ -155,7 +155,7 @@
       } else {
         feed = await BT.fetchFeed(id, {
           onProgress: (name, errs) => {
-            setStatus('#scanStatus', spinner(name + ' 실패 → 다음 경로 시도 중… (' + errs.length + '/' + 4 + ')'), '');
+            setStatus('#scanStatus', spinner(name + ' 실패 → 다음 경로 시도 중… (' + errs.length + '회 시도)'), '');
           }
         });
       }
@@ -341,12 +341,12 @@
     if (!hidden) g.show();
     $('#gNodes').textContent = Math.min(a.keywords.top.length, 28);
     $('#gLinks').textContent = a.keywords.links.length;
-    document.addEventListener('visibilitychange', () => {
-      if (!state.galaxy) return;
-      if (document.hidden) state.galaxy.hide();
-      else if ($('#tab-scan').classList.contains('active')) state.galaxy.show();
-    });
   }
+  document.addEventListener('visibilitychange', () => {
+    if (!state.galaxy) return;
+    if (document.hidden) state.galaxy.hide();
+    else if ($('#tab-scan').classList.contains('active')) state.galaxy.show();
+  });
 
   /* ══════════════════════════════════════
      2. 경쟁 DNA 배틀
@@ -394,8 +394,9 @@
 
   $('#battleRun').addEventListener('click', async () => {
     const inputs = $$('#battleInputs input');
+    if (!inputs.length || !BT.parseBlogInput(inputs[0].value)) { toast('먼저 “내 블로그 ID”를 입력해 주세요', 'err'); if (inputs[0]) inputs[0].focus(); return; }
     const ids = inputs.map(i => BT.parseBlogInput(i.value)).filter(Boolean);
-    if (ids.length < 2) { toast('내 블로그와 경쟁 블로그를 최소 1곳 입력해 주세요', 'err'); return; }
+    if (ids.length < 2) { toast('경쟁 블로그를 최소 1곳 입력해 주세요', 'err'); return; }
     const uniq = Array.from(new Set(ids));
     const btn = $('#battleRun');
     loading(btn, true);
@@ -504,6 +505,21 @@
   function scheduleVariants() { clearTimeout(vTimer); vTimer = setTimeout(renderVariants, 220); }
 
   function renderWrite() {
+    const blank = !WR.title.value.trim() && !WR.body.value.trim();
+    if (blank) {
+      $('#wCount').textContent = '0자 · 0문단';
+      $('#wScore').textContent = '0';
+      $('#wGrade').textContent = '—';
+      $('#wGrade').style.color = 'inherit';
+      $('#wVerdict').textContent = '제목과 본문을 입력하면 실시간으로 채점합니다.';
+      const C0b = 2 * Math.PI * 50;
+      const bb = $('#wDialBar');
+      bb.setAttribute('stroke-dasharray', C0b.toFixed(1));
+      bb.style.strokeDashoffset = C0b.toFixed(1);
+      $('#wBars').innerHTML = '';
+      $('#wRisks').innerHTML = '<div class="risk ok"><span class="lvl">대기</span><div><b>본문을 붙여넣으면 위험 신호를 스캔합니다</b><div class="dim tiny">키워드 과다 반복 · 과장 표현 · 외부 링크 · 문단 호흡 · 중복 문장</div></div></div>';
+      return;
+    }
     const r = BT.scanManuscript(WR.title.value, WR.kw.value, WR.body.value);
     $('#wCount').textContent = BT.fmt(r.chars) + '자 · ' + r.paraCount + '문단' + (WR.body.value ? ' · 문단 평균 ' + r.avgPara + '자' : '');
     $('#wScore').textContent = r.total;

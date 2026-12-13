@@ -110,6 +110,7 @@
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
+      if (rect.width < 60) return;
       W = Math.max(240, Math.round(rect.width));
       H = Math.round(rect.height || 340);
       dpr = Math.min(w.devicePixelRatio || 1, 2);
