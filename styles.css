@@ -461,3 +461,8 @@ table.kwt tr:hover td{background:rgba(120,180,255,.04)}
 .heat-stats .heat-scale{display:flex;align-items:center;gap:4px;margin-top:8px;font-size:10.5px;color:var(--dim2)}
 .heat-stats .heat-scale i{width:13px;height:13px;border-radius:3px;display:inline-block}
 @media(max-width:720px){.heat-flex{gap:12px}}
+
+/* ── 키워드 표 스크롤 ── */
+.kw-table{max-height:440px;overflow:auto;border-radius:10px}
+.kw-table table.kwt thead th{position:sticky;top:0;background:#0b1122;z-index:1}
+@media(max-width:720px){.kw-table{max-height:360px}}

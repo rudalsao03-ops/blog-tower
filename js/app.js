@@ -169,7 +169,7 @@
     } catch (err) {
       const detail = err && err.detail ? '<div class="tiny" style="margin-top:6px;opacity:.75">' + err.detail.map(esc).join('<br>') + '</div>' : '';
       setStatus('#scanStatus',
-        '⚠️ <b>RSS를 가져오지 못했습니다.</b> 브라우저·프록시 차단일 수 있습니다.<br>' +
+        '⚠️ <b>RSS를 가져오지 못했습니다.</b> 브라우저·프록시 차단이거나, ID 오타·비공개/휴면 블로그일 수 있습니다.<br>' +
         '<span class="tiny">아래 <b>XML 직접 붙여넣기</b>로 바로 진단할 수 있어요 — <a href="' + esc(BT.rssUrl(id)) + '" target="_blank" rel="noopener">RSS 원문 열기</a> → Ctrl+A → 복사 → 붙여넣기.</span>' + detail, 'error');
       $('#pasteBox').classList.remove('hidden');
     } finally {
@@ -451,10 +451,10 @@
     const sentences = [];
     list.slice(1).forEach(r => {
       const dp = (list[0].perWeek - r.perWeek);
-      if (Math.abs(dp) >= 0.8) sentences.push({ pos: dp > 0, txt: '상대 <b>' + esc(r.id) + '</b>는 주 ' + r.perWeek + '회, 나는 주 ' + list[0].perWeek + '회 — ' + Math.abs(dp).toFixed(1) + '회 ' + (dp > 0 ? '더 자주 씁니다.' : '덜 씁니다.') });
+      if (Math.abs(dp) >= 0.8) sentences.push({ pos: dp > 0, txt: '발행 리듬: 나 주 ' + list[0].perWeek.toFixed(1) + '회 vs <b>' + esc(r.id) + '</b> 주 ' + r.perWeek.toFixed(1) + '회 — ' + Math.abs(dp).toFixed(1) + '회 차이' });
       list[0].axes.forEach((ax, ai) => {
         const d = ax.score - r.axes[ai].score;
-        if (Math.abs(d) >= 9) sentences.push({ pos: d > 0, txt: (d > 0 ? '나는 ' : esc(r.id) + '가 ') + '<b>' + esc(ax.name) + '</b>에서 ' + Math.abs(d) + '점 ' + (d > 0 ? '우위.' : '앞섬.') });
+        if (Math.abs(d) >= 9) sentences.push({ pos: d > 0, txt: d > 0 ? '나는 <b>' + esc(ax.name) + '</b>에서 ' + d + '점 우위.' : '<b>' + esc(r.id) + '</b> — ' + esc(ax.name) + '에서 ' + Math.abs(d) + '점 앞섬.' });
       });
     });
     const uniqS = [];
@@ -566,11 +566,11 @@
       list.slice(0, 40).map(k => {
         const titleRate = a.count ? Math.round(k.title / a.count * 100) : 0;
         const prefixRate = a.count ? Math.round(k.prefix / a.count * 100) : 0;
-        const verdict = prefixRate >= 40 ? ['blue', '주력 후보'] : prefixRate >= 15 ? ['mid', '보조 축'] : ['red', '뒤쪽 배치'];
+        const verdict = prefixRate >= 25 ? ['blue', '주력 후보'] : prefixRate >= 10 ? ['mid', '보조 축'] : ['red', '제목 뒤쪽'];
         return '<tr><td><b>' + esc(k.word) + '</b></td><td>' + k.score.toFixed(0) + '</td><td>' + k.docs + '</td><td>' + titleRate + '%</td><td>' + prefixRate + '%</td>' +
           '<td><span class="kw-pill ' + verdict[0] + '">' + verdict[1] + '</span></td></tr>';
       }).join('') + '</tbody></table>' +
-      '<p class="dim tiny" style="margin-top:10px">앞배치 = 제목 첫 14자 안에 들어간 비율. 40% 이상이면 그 키워드가 블로그의 얼굴입니다.</p>';
+      '<p class="dim tiny" style="margin-top:10px">앞배치 = 제목 첫 14자 안에 들어간 비율. 25% 이상이면 주력 후보, 10% 이상이면 보조 축입니다.</p>';
   }
   $('#kwSearch').addEventListener('input', renderKeywordTable);
   $('#kwFromScan').addEventListener('click', () => {
