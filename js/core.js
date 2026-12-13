@@ -171,13 +171,12 @@
   }
 
   // 각 소스: url(u) → {url, kind: 'xml'|'rss2json'}
-  const SOURCES = [
+  const XML_SOURCES = [
     { name: '직접', kind: 'xml', url: u => u },
-    { name: 'rss2json', kind: 'rss2json', url: u => 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(u) },
     { name: 'allorigins', kind: 'xml', url: u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u) },
-    { name: 'codetabs', kind: 'xml', url: u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u) },
-    { name: 'jina', kind: 'xml', url: u => 'https://r.jina.ai/' + u }
+    { name: 'codetabs', kind: 'xml', url: u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u) }
   ];
+  const JSON_SOURCE = { name: 'rss2json', kind: 'rss2json', url: u => 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(u) + '&count=50' };
 
   BT.fetchFeed = async function (id, opts) {
     opts = opts || {};
@@ -187,12 +186,13 @@
       return { posts: hydrate(cached.posts), meta: cached.meta, source: '캐시(' + (cached.source || '이전 조회') + ')', id: id };
     }
     const url = BT.rssUrl(id);
-    const list = SOURCES.slice();
-    if (worker) list.unshift({ name: 'Worker', kind: 'xml', url: u => worker + '/rss?url=' + encodeURIComponent(u) });
+    const xmlList = XML_SOURCES.slice();
+    if (worker) xmlList.unshift({ name: 'Worker', kind: 'xml', url: u => worker + '/rss?url=' + encodeURIComponent(u) });
 
     const errors = [];
-    for (const s of list) {
-      if (s.name === 'jina') continue; // jina는 제목·링크를 잃어버려 진단용으로 부적합 — 최후 수단 제외
+    let xmlHit = null, jsonHit = null;
+
+    const attempt = async (s) => {
       try {
         const body = await withTimeout(tryFetch(s.url(url), 9000), 11000);
         let parsed;
@@ -200,7 +200,7 @@
           let j; try { j = JSON.parse(body); } catch (e) { throw new Error('JSON 아님'); }
           parsed = BT.parseRss2Json(j);
         } else {
-          if (/^\s*\{/.test(body)) { // 프록시가 JSON으로 감싼 경우
+          if (/^\s*\{/.test(body)) {
             try { parsed = BT.parseRss2Json(JSON.parse(body)); } catch (e) { throw new Error('XML 아님'); }
           } else {
             parsed = BT.parseRssXml(body);
@@ -208,16 +208,38 @@
         }
         if (!parsed.posts.length) throw new Error('글 0건');
         if (!parsed.meta.id) parsed.meta.id = id;
-        cacheSet(id, { posts: parsed.posts, meta: parsed.meta, source: s.name });
-        return { posts: hydrate(parsed.posts), meta: parsed.meta, source: s.name, id: id };
+        return { source: s.name, parsed: parsed, kind: s.kind };
       } catch (e) {
-        errors.push(s.name + ': ' + (e && e.message ? e.message : '실패'));
+        errors.push(s.name + ': ' + ((e && e.message) || '실패'));
         if (opts.onProgress) opts.onProgress(s.name, errors);
+        return null;
       }
+    };
+
+    let pendingXml = xmlList.length;
+    const xmlTasks = xmlList.map(s => attempt(s).then(r => {
+      pendingXml--;
+      if (r && r.kind === 'xml' && !xmlHit) xmlHit = r;
+      return r;
+    }));
+    const jsonTask = attempt(JSON_SOURCE).then(r => { if (r) jsonHit = r; return r; });
+
+    // XML(태그 풍부)이 먼저 성공하면 바로 사용, 모두 실패하면 JSON 결과로 폴백
+    await new Promise(resolve => {
+      let left = xmlList.length;
+      xmlTasks.forEach(p => p.then(() => { left--; if (xmlHit || left === 0) resolve(); }));
+      jsonTask.then(() => { if (left === 0) resolve(); });
+    });
+
+    let win = xmlHit;
+    if (!win) { await jsonTask; win = jsonHit; }
+    if (!win) {
+      const err = new Error('RSS를 가져오지 못했습니다.');
+      err.detail = errors;
+      throw err;
     }
-    const err = new Error('RSS를 가져오지 못했습니다.');
-    err.detail = errors;
-    throw err;
+    cacheSet(id, { posts: win.parsed.posts, meta: win.parsed.meta, source: win.source });
+    return { posts: hydrate(win.parsed.posts), meta: win.parsed.meta, source: win.source, id: id };
   };
 
   function hydrate(posts) {
