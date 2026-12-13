@@ -224,7 +224,8 @@
         return { source: s.name, parsed: parsed, kind: s.kind };
       } catch (e) {
         errors.push(s.name + ': ' + ((e && e.message) || '실패'));
-        if (opts.onProgress) opts.onProgress(s.name, errors);
+        // 이미 다른 경로에서 성공했다면 상태 문구를 덮어쓰지 않는다(병렬 시도 잡음 방지)
+        if (opts.onProgress && !xmlHit && !jsonHit) opts.onProgress(s.name, errors);
         return null;
       }
     };
