@@ -466,3 +466,7 @@ table.kwt tr:hover td{background:rgba(120,180,255,.04)}
 .kw-table{max-height:440px;overflow:auto;border-radius:10px}
 .kw-table table.kwt thead th{position:sticky;top:0;background:#0b1122;z-index:1}
 @media(max-width:720px){.kw-table{max-height:360px}}
+
+/* ── 레이더 크기 균형 ── */
+.radar-wrap{max-width:430px;margin:0 auto}
+@media(max-width:900px){.radar-wrap{max-width:380px}}
