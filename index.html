@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<title>블로그 관제탑 · BLOG CONTROL TOWER</title>
+<meta name="description" content="네이버 블로그 공개 진단 · 원고 점검 · 경쟁 비교 · 키워드 블루오션 — 블로그 관제탑">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%9B%B8%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ══════════ 승인 게이트 ══════════ -->
+<div id="gate" class="gate hidden" aria-hidden="true">
+  <div class="gate-card">
+    <div class="gate-icon">🔐</div>
+    <h1>승인 코드가 필요합니다</h1>
+    <p class="dim">블로그 관제탑은 지금 <b>당근 승인 코드 잠금 모드</b>입니다.<br>발급받은 초대 코드를 입력해 주세요.</p>
+    <form id="gateForm" autocomplete="off">
+      <input id="gateCode" type="text" inputmode="text" placeholder="BT-XXXX-XXXX" spellcheck="false" aria-label="승인 코드">
+      <button type="submit" class="btn primary">입장</button>
+    </form>
+    <p class="gate-msg" id="gateMsg"></p>
+    <p class="gate-foot">코드가 없다면 <a href="https://open.kakao.com/o/gJ8m5O" target="_blank" rel="noopener">당근 쪽지</a>로 신청해 주세요.<br>
+      <span class="dim tiny">관리자는 주소 뒤에 <code>?admin=1</code> 을 붙여 설정에 들어갈 수 있습니다.</span></p>
+  </div>
+</div>
+
+<!-- ══════════ 상단 고정 네비 ══════════ -->
+<header class="topbar">
+  <div class="brand" id="brand" title="관리자: 로고 롱프레스 / 5연타">
+    <span class="glyph">🛸</span>
+    <span class="brand-txt"><b>BLOG CONTROL TOWER</b><i>블로그 관제탑</i></span>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist">
+    <button role="tab" data-tab="scan" class="tab active" aria-selected="true"><span>🎯</span>X-Ray 진단</button>
+    <button role="tab" data-tab="battle" class="tab"><span>🧬</span>경쟁 DNA</button>
+    <button role="tab" data-tab="write" class="tab"><span>✍️</span>원고 X-Ray</button>
+    <button role="tab" data-tab="keyword" class="tab"><span>🔭</span>블루오션</button>
+    <button role="tab" data-tab="settings" class="tab"><span>🔐</span>승인·설정</button>
+  </nav>
+  <div class="statusbar">
+    <span class="chip" id="lockChip">🔓 테스트 모드</span>
+    <button class="icon-btn" id="btnSettings" aria-label="설정">⚙️</button>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ══════════ 1. X-Ray 진단 ══════════ -->
+<section class="panel active" id="tab-scan" role="tabpanel">
+  <div class="panel-head">
+    <h2>🎯 X-Ray 진단</h2>
+    <p class="sub">블로그 ID 하나면 <b>건강도 6축 · 발행 리듬 · 제목 체질 · 키워드 은하수</b>가 한 번에 스캔됩니다.</p>
+  </div>
+
+  <div class="card scanner">
+    <form id="scanForm" class="scan-form" autocomplete="off">
+      <input id="blogInput" type="text" placeholder="블로그 ID 또는 주소  (예: rudalsao · blog.naver.com/rudalsao)" spellcheck="false" aria-label="블로그 ID 또는 주소">
+      <button class="btn primary" type="submit" id="scanBtn">스캔</button>
+    </form>
+    <div class="scan-side">
+      <button class="btn ghost sm" data-example="rudalsao">예시 · rudalsao</button>
+      <button class="btn ghost sm" data-example="naver_diary">예시 · naver_diary</button>
+      <button class="btn ghost sm" id="btnPaste">XML 직접 붙여넣기</button>
+      <a class="btn ghost sm" id="btnRssRaw" href="https://rss.blog.naver.com/rudalsao.xml" target="_blank" rel="noopener">RSS 원문 열기</a>
+    </div>
+    <p class="hint" id="scanHint">
+      <span class="dot live"></span> 공개 RSS만 조회합니다. <b>로그인·비밀번호·유료 결제 없음.</b>
+    </p>
+  </div>
+
+  <div id="pasteBox" class="card hidden">
+    <h3>RSS XML 직접 붙여넣기</h3>
+    <p class="sub tiny">브라우저에서 자동 조회가 막혔을 때: <code>rss.blog.naver.com/<b>ID</b>.xml</code> 을 새 탭에서 열어 전체 선택(Ctrl+A) → 복사 → 아래에 붙여넣으세요.</p>
+    <textarea id="pasteXml" rows="6" placeholder="&lt;rss&gt; … &lt;item&gt; … &lt;/item&gt; …" spellcheck="false"></textarea>
+    <div class="row">
+      <button class="btn primary sm" id="btnPasteRun">이 XML로 진단</button>
+      <button class="btn ghost sm" id="btnPasteClose">닫기</button>
+    </div>
+  </div>
+
+  <div id="scanStatus" class="scan-status hidden"></div>
+  <div id="scanResult" class="result-area"></div>
+
+  <div id="scanEmpty" class="empty-state">
+    <div class="orbit">
+      <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+      <div class="core">🛸</div>
+      <span class="sat s1"></span><span class="sat s2"></span><span class="sat s3"></span>
+    </div>
+    <h3>관제탑 대기 중</h3>
+    <p>위 입력창에 블로그 ID를 넣고 <b>스캔</b>을 누르면,<br>공개 RSS로 읽을 수 있는 모든 신호를 한 화면에 올려 보냅니다.</p>
+    <div class="mini-chips">
+      <span>6축 건강도</span><span>12주 리듬</span><span>제목 체질</span><span>키워드 은하수</span><span>리포트 PNG</span>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 2. 경쟁 DNA 배틀 ══════════ -->
+<section class="panel" id="tab-battle" role="tabpanel">
+  <div class="panel-head">
+    <h2>🧬 경쟁 DNA 배틀</h2>
+    <p class="sub">내 블로그 vs 경쟁 블로그 <b>최대 3곳</b>. 레이더를 겹쳐 그리고, 항목별 승패와 격차를 문장으로 정리합니다.</p>
+  </div>
+
+  <div class="card">
+    <div class="battle-inputs" id="battleInputs"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" id="battleRun">⚔️ 배틀 시작</button>
+      <button class="btn ghost sm" id="battleAdd">+ 경쟁 블로그 추가</button>
+      <button class="btn ghost sm" id="battleFromScan">진단한 블로그 불러오기</button>
+    </div>
+    <p class="hint" id="battleHint">통상 4개 블로그 × 22편 = RSS 4회 조회. 캐시가 있으면 즉시 뜹니다.</p>
+  </div>
+
+  <div id="battleStatus" class="scan-status hidden"></div>
+  <div id="battleResult" class="result-area"></div>
+</section>
+
+<!-- ══════════ 3. 원고 X-Ray ══════════ -->
+<section class="panel" id="tab-write" role="tabpanel">
+  <div class="panel-head">
+    <h2>✍️ 원고 X-Ray &amp; 제목 변주</h2>
+    <p class="sub">붙여넣는 즉시 채점 · 저품질/어뷰징 위험 신호 스캔 · 클릭률 높은 제목 5종 자동 변주.</p>
+  </div>
+
+  <div class="write-grid">
+    <div class="card">
+      <label class="field"><span>제목</span>
+        <input id="wTitle" type="text" placeholder="예: 2026 대기업 연봉 순위｜평균연봉 vs 근속연수 한눈에 보기" spellcheck="false">
+      </label>
+      <label class="field"><span>목표 키워드 <i class="dim">(쉼표로 여러 개)</i></span>
+        <input id="wKeyword" type="text" placeholder="예: 대기업 연봉, 평균연봉" spellcheck="false">
+      </label>
+      <label class="field"><span>본문</span>
+        <textarea id="wBody" rows="12" placeholder="네이버 블로그에 올릴 본문을 그대로 붙여넣으세요. (소제목·문단·링크까지 그대로)" spellcheck="false"></textarea>
+      </label>
+      <div class="row">
+        <span class="counter" id="wCount">0자 · 0문단</span>
+        <button class="btn ghost sm" id="wClear">비우기</button>
+        <button class="btn ghost sm" id="wSample">샘플 채우기</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="score-hero">
+        <div class="dial" id="wDial"><svg viewBox="0 0 120 120"><defs><linearGradient id="gradDial" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dffb2"/><stop offset="0.5" stop-color="#4fd6ff"/><stop offset="1" stop-color="#9d7cff"/></linearGradient></defs><circle class="track" cx="60" cy="60" r="50"></circle><circle class="bar" id="wDialBar" cx="60" cy="60" r="50" style="stroke:url(#gradDial)"></circle></svg><div class="dial-num" id="wScore">0</div></div>
+        <div class="score-meta">
+          <div class="grade" id="wGrade">—</div>
+          <div class="dim tiny" id="wVerdict">제목과 본문을 입력하면 실시간으로 채점합니다.</div>
+        </div>
+      </div>
+      <div class="bars" id="wBars"></div>
+      <div class="risk-list" id="wRisks"></div>
+    </div>
+  </div>
+
+  <div class="card" id="variantsCard">
+    <div class="card-head">
+      <h3>클릭률 높은 제목 5종</h3>
+      <span class="dim tiny">제목·키워드를 넣으면 자동 생성 · 눌러서 복사</span>
+    </div>
+    <div id="variants" class="variant-grid"></div>
+  </div>
+</section>
+
+<!-- ══════════ 4. 키워드 블루오션 랩 ══════════ -->
+<section class="panel" id="tab-keyword" role="tabpanel">
+  <div class="panel-head">
+    <h2>🔭 키워드 블루오션 랩</h2>
+    <p class="sub">내 블로그 안에서 실제로 쓰인 키워드의 <b>빈도·제목 앞배치</b>를 재고, 롱테일 조합과 포화도를 계산합니다.</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <input id="kwSearch" type="text" placeholder="키워드 필터 (예: 연봉)" spellcheck="false">
+      <button class="btn ghost sm" id="kwFromScan">진단 결과 사용</button>
+    </div>
+    <div id="kwTable" class="kw-table"><p class="dim small">아직 진단 결과가 없습니다. <b>🎯 X-Ray 진단</b>에서 블로그를 먼저 스캔하거나, 아래 롱테일 조합기만 따로 써도 됩니다.</p></div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head"><h3>롱테일 조합기</h3><span class="dim tiny">시드 1개 → 24개 확장</span></div>
+      <div class="row">
+        <input id="ltSeed" type="text" placeholder="시드 키워드 (예: 최저임금)" spellcheck="false">
+        <button class="btn primary sm" id="ltRun">조합</button>
+      </div>
+      <div id="ltResult" class="chip-cloud"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>포화도(경쟁 강도) 계산기</h3><span class="dim tiny">검색량 ÷ 문서수</span></div>
+      <div class="calc-grid">
+        <label class="field"><span>월 검색량</span><input id="svVolume" type="number" inputmode="numeric" placeholder="예: 12000"></label>
+        <label class="field"><span>문서수</span><input id="svDocs" type="number" inputmode="numeric" placeholder="예: 380000"></label>
+      </div>
+      <button class="btn primary sm" id="svRun">계산</button>
+      <div id="svResult" class="sv-result"></div>
+      <p class="dim tiny" style="margin-top:10px">검색량·문서수는 <a href="https://searchad.naver.com" target="_blank" rel="noopener">네이버 검색광고 키워드도구</a>와 네이버 검색 결과의 “문서수”를 그대로 넣으면 됩니다. (공개 API 없음 → 직접 입력)</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 5. 승인 게이트 & 설정 ══════════ -->
+<section class="panel" id="tab-settings" role="tabpanel">
+  <div class="panel-head">
+    <h2>🔐 당근 승인 게이트 &amp; 관리자 설정</h2>
+    <p class="sub">지금은 <b>테스트/공개 모드</b>입니다. 당근 신청자만 쓰게 하려면 잠금 모드를 켜고 초대 코드를 발급하세요.</p>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head"><h3>접근 제어 모드</h3><span class="chip" id="modeChip">공개</span></div>
+      <div class="switch-row">
+        <div>
+          <b>당근 승인 코드 잠금</b>
+          <p class="dim tiny">켜면 방문자는 초대 코드를 넣어야 들어옵니다. 관리자는 <code>?admin=1</code>로 항상 통과.</p>
+        </div>
+        <label class="switch"><input type="checkbox" id="lockToggle"><span class="slider"></span></label>
+      </div>
+      <div class="divider"></div>
+      <div class="switch-row">
+        <div><b>관리자 모드</b><p class="dim tiny" id="adminState">잠김 — 주소에 ?admin=1 또는 로고 5연타</p></div>
+        <button class="btn ghost sm" id="btnAdminOn">관리자 열기</button>
+      </div>
+      <div class="divider"></div>
+      <p class="dim tiny">⚠️ 이 잠금은 브라우저 저장소 기반 <b>간이 잠금</b>입니다. 소스를 열면 우회할 수 있으니, 유료 배포·완전 잠금이 필요해지면 아래 Cloudflare Workers로 옮기세요.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>초대 코드 발급</h3><span class="dim tiny">최대 30개 보관</span></div>
+      <div class="row">
+        <input id="codeLabel" type="text" placeholder="받는 사람 라벨 (예: 당근-김**)" spellcheck="false">
+        <select id="codeDays" aria-label="만료 기간">
+          <option value="1">1일</option>
+          <option value="7" selected>7일</option>
+          <option value="30">30일</option>
+          <option value="0">무기한</option>
+        </select>
+        <button class="btn primary sm" id="codeGen">생성</button>
+      </div>
+      <div id="codeList" class="code-list"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn ghost sm" id="codeCopyAll">전체 복사</button>
+        <button class="btn ghost sm" id="codePurge">만료 정리</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>Cloudflare Workers 연결 (100% 서버 잠금 업그레이드)</h3><span class="dim tiny">선택</span></div>
+    <p class="dim small">저장소에 함께 들어 있는 <code>worker.js</code>를 Cloudflare Workers에 붙이면 ① RSS 중계(프록시 실패 해결) ② <b>서버에서 검증하는 진짜 코드 잠금</b>이 됩니다. 배포 후 Worker 주소를 넣어 주세요.</p>
+    <div class="row">
+      <input id="workerUrl" type="url" placeholder="https://blog-tower.<계정>.workers.dev" spellcheck="false">
+      <button class="btn primary sm" id="workerSave">저장</button>
+      <button class="btn ghost sm" id="workerTest">연결 테스트</button>
+    </div>
+    <p class="hint tiny" id="workerState">미설정 — 공개 프록시(rss2json)로 조회합니다.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>데이터</h3></div>
+    <div class="row">
+      <button class="btn ghost sm" id="clearCache">진단 캐시 비우기</button>
+      <button class="btn ghost sm" id="exportData">설정 내보내기</button>
+      <button class="btn ghost sm" id="importData">설정 가져오기</button>
+      <button class="btn danger sm" id="resetAll">전체 초기화</button>
+    </div>
+    <p class="dim tiny" style="margin-top:10px">모든 데이터는 <b>이 브라우저 안(localStorage)</b>에만 저장됩니다. 서버로 보내지 않습니다.</p>
+  </div>
+</section>
+
+<footer class="foot">
+  <span>🛸 BLOG CONTROL TOWER</span>
+  <span class="dim tiny">공개 RSS 기반 · 로그인 없음 · 데이터는 내 브라우저에만</span>
+</footer>
+</main>
+
+<div id="toastWrap" class="toast-wrap"></div>
+<div id="modal" class="modal hidden"><div class="modal-card"><h3 id="modalTitle"></h3><p id="modalBody"></p><div class="row"><button class="btn primary sm" id="modalOk">확인</button><button class="btn ghost sm" id="modalCancel">취소</button></div></div></div>
+
+<script src="js/core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
