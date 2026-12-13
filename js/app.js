@@ -649,6 +649,7 @@
     if (!isAdmin() && CFG.lock) { e.target.checked = true; toast('관리자 모드에서만 변경할 수 있습니다', 'err'); return; }
     CFG.lock = e.target.checked;
     cfgSave(CFG); lockChip();
+    if (CFG.lock) setAdmin(true);
     toast(CFG.lock ? '승인 코드 잠금을 켰습니다 · ?admin=1로 관리' : '공개 모드로 전환했습니다', 'ok');
   });
   $('#btnAdminOn').addEventListener('click', () => {

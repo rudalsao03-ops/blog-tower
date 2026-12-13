@@ -248,8 +248,8 @@ label.field>span i{font-style:normal}
 .axis-row{display:grid;grid-template-columns:96px 1fr 46px;gap:9px;align-items:center}
 .axis-row .name{font-size:12.5px;color:#c8d6f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .axis-row .val{font-size:12.5px;font-weight:700;text-align:right;color:#e8eeff}
-.meter{height:7px;border-radius:99px;background:rgba(120,180,255,.12);overflow:hidden}
-.meter>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#4fd6ff,#9d7cff);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.meter{display:block;height:7px;border-radius:99px;background:rgba(120,180,255,.12);overflow:hidden}
+.meter>i{display:block;height:7px;border-radius:99px;background:linear-gradient(90deg,#4fd6ff,#9d7cff);transition:width .8s cubic-bezier(.2,.8,.2,1)}
 .meter.warn>i{background:linear-gradient(90deg,#ffd166,#ff9d5c)}
 .meter.bad>i{background:linear-gradient(90deg,#ff6b8a,#ff9d5c)}
 .meter.good>i{background:linear-gradient(90deg,#7dffb2,#4fd6ff)}
@@ -271,6 +271,7 @@ label.field>span i{font-style:normal}
 @media(max-width:560px){.signals{grid-template-columns:1fr}}
 .signal{background:rgba(120,180,255,.045);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
 .signal .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.signal .meter{margin:2px 0 6px}
 .signal .t{font-size:12.5px;font-weight:650}
 .signal .p{font-size:15px;font-weight:800;letter-spacing:-.02em}
 .signal .m{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.5}
