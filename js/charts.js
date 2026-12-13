@@ -337,7 +337,7 @@
   /* ═══════════ 4. 리포트 카드 PNG (라이트) ═══════════ */
   C.reportPNG = function (a, opts) {
     opts = opts || {};
-    const W = 1080, H = 1620;
+    const W = 1080, H = 1560;
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const c = cv.getContext('2d');
@@ -380,12 +380,12 @@
     c.fillText('HEALTH ' + a.grade, cx, cy + 38);
 
     // 카드 1 — 레이더 + 6축 바
-    const cardY = 250, cardH = 400;
+    const cardY = 250, cardH = 470;
     roundCard(c, 64, cardY, W - 128, cardH);
     c.textAlign = 'left'; c.fillStyle = INK; c.font = '800 24px ' + F;
     c.fillText('6축 건강도', 96, cardY + 48);
 
-    const rcx = 250, rcy = cardY + 210, RR = 118;
+    const rcx = 288, rcy = cardY + 220, RR = 112;
     const labels = a.axes.map(x => x.name);
     const vals = a.axes.map(x => x.score);
     const n = labels.length;
@@ -416,17 +416,17 @@
       c.beginPath(); c.arc(p[0], p[1], 4.5, 0, 6.283); c.fillStyle = '#ffffff'; c.fill();
       c.strokeStyle = '#2563eb'; c.lineWidth = 2; c.stroke();
       const lp = pt(i, 122);
-      c.fillStyle = MUTED; c.font = '600 17px ' + F;
+      c.fillStyle = MUTED; c.font = '600 16px ' + F;
       c.textAlign = Math.cos(ang(i)) > 0.3 ? 'left' : Math.cos(ang(i)) < -0.3 ? 'right' : 'center';
       c.fillText(labels[i], lp[0], lp[1] + 4);
-      c.fillStyle = INK; c.font = '800 19px ' + F;
-      c.fillText(String(vals[i]), lp[0], lp[1] + 26);
+      c.fillStyle = INK; c.font = '800 18px ' + F;
+      c.fillText(String(vals[i]), lp[0], lp[1] + 25);
     }
 
     // 축 바
-    let y = cardY + 92;
+    let y = cardY + 96;
     a.axes.forEach(ax => {
-      const x0 = 520, x1 = W - 128;
+      const x0 = 548, x1 = W - 128;
       c.textAlign = 'left';
       c.fillStyle = '#334155'; c.font = '700 18px ' + F;
       c.fillText(ax.name, x0, y);
@@ -440,9 +440,9 @@
       bg2.addColorStop(0, col[0]); bg2.addColorStop(1, col[1]);
       c.fillStyle = bg2;
       roundRect(c, x0, y + 9, Math.max(bw, 6), 9, 5); c.fill();
-      c.fillStyle = '#94a3b8'; c.font = '400 14px ' + F; c.textAlign = 'left';
-      c.fillText(ax.note || '', x0, y + 36);
-      y += 52;
+      c.fillStyle = '#94a3b8'; c.font = '400 13px ' + F; c.textAlign = 'left';
+      c.fillText(cut(ax.note || '', 46), x0, y + 36);
+      y += 62;
     });
 
     // 카드 2 — 종합 진단

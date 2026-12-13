@@ -413,19 +413,19 @@
       axis('structure', '제목 구조', [
         item(clamp(titleStats.num * 0.28, 0, 28), 28,
           '제목에 숫자 ' + titleStats.num + '%',
-          titleStats.num >= 60 ? '수치가 들어가 목록에서 눈에 잘 띕니다.' : '숫자가 있는 제목이 클릭률에서 유리합니다(권장 50% 이상).'),
+          titleStats.num >= 75 ? '수치가 고루 들어가 목록에서 눈에 잘 띕니다.' : '숫자가 있는 제목이 클릭률에서 유리합니다(권장 75% 이상).'),
         item(clamp(titleStats.year * 0.20, 0, 20), 20,
           '연도 표기 ' + titleStats.year + '%',
-          titleStats.year >= 50 ? '최신 정보라는 신호를 주고 있습니다.' : '“2026” 같은 연도가 들어가면 최신성 신호가 됩니다.'),
+          titleStats.year >= 70 ? '최신 정보라는 신호가 충분합니다.' : '“2026” 같은 연도가 들어가면 최신성 신호가 생깁니다.'),
         item(clamp(titleStats.sep * 0.16, 0, 16), 16,
           '구분자(｜·:) 사용 ' + titleStats.sep + '%',
-          titleStats.sep >= 50 ? '주제와 핵심이 한눈에 나뉩니다.' : '구분자가 없으면 검색어 매칭이 흐려집니다.'),
+          titleStats.sep >= 70 ? '주제와 핵심이 한눈에 나뉩니다.' : '구분자가 없으면 검색어 매칭이 흐려집니다.'),
         item(clamp(titleStats.intent * 0.22, 0, 22), 22,
           '탐색 단어 포함 ' + titleStats.intent + '%',
-          titleStats.intent >= 50 ? '방법·순위·비교 같은 검색 의도 단어가 잘 들어가 있습니다.' : '탐색 단어가 적어 검색 유입형 제목이 아닙니다.'),
+          titleStats.intent >= 80 ? '검색 의도 단어가 거의 모든 글에 들어가 있습니다.' : '탐색 단어가 80%를 넘어야 검색 유입형 제목이 됩니다.'),
         item(titleStats.avgLen >= 18 && titleStats.avgLen <= 45 ? 14 : titleStats.avgLen > 45 ? 4 : 6, 14,
           '평균 제목 ' + titleStats.avgLen + '자',
-          titleStats.avgLen > 45 ? '45자를 넘으면 모바일 목록에서 뒷부분이 잘립니다.' : titleStats.avgLen < 18 ? '18자보다 짧아 검색어를 담기 어렵습니다.' : '18~45자 구간으로 적정합니다.')
+          titleStats.avgLen > 45 ? '45자를 넘으면 모바일 목록에서 뒤쪽이 잘립니다.' : titleStats.avgLen < 18 ? '18자보다 짧아 검색어를 담기 어렵습니다.' : '18~45자 구간으로 적정합니다.')
       ], '평균 ' + titleStats.avgLen + '자 · 숫자 ' + titleStats.num + '%',
         titleStats.avgLen > 45
           ? '제목을 40자 안쪽으로 줄이고, 잘라도 뜻이 통하도록 “주제｜핵심 숫자” 구조로 다시 쓰세요.'
@@ -445,9 +445,11 @@
 
       axis('intent', '검색 의도', [
         item(clamp(titleStats.intent * 0.62, 0, 62), 62, '탐색 단어 ' + titleStats.intent + '%',
-          titleStats.intent >= 60 ? '검색으로 들어오는 글의 비중이 높습니다.' : '검색 질문형 제목이 적습니다.'),
-        item(clamp(titleStats.num * 0.24, 0, 24), 24, '숫자 ' + titleStats.num + '%', '수치가 들어간 제목은 검색 결과에서 클릭이 늘어납니다.'),
-        item(clamp(titleStats.year * 0.14, 0, 14), 14, '연도 ' + titleStats.year + '%', '연도는 최신성 판단에 쓰입니다.')
+          titleStats.intent >= 80 ? '검색으로 들어오는 글의 비중이 높습니다.' : '탐색 단어가 80% 이상이어야 검색 유입이 꾸준합니다.'),
+        item(clamp(titleStats.num * 0.24, 0, 24), 24, '숫자 ' + titleStats.num + '%',
+          titleStats.num >= 75 ? '수치가 들어간 제목이 대부분입니다.' : '수치가 들어간 제목은 검색 결과에서 클릭이 늘어납니다.'),
+        item(clamp(titleStats.year * 0.14, 0, 14), 14, '연도 ' + titleStats.year + '%',
+          titleStats.year >= 70 ? '연도가 고루 들어가 있습니다.' : '연도는 최신성 판단에 쓰입니다.')
       ], '탐색형 제목 ' + titleStats.intent + '%',
         '제목을 “무엇이 궁금한지” 형태로 바꾸세요. 예: “연봉 순위” → “2026 대기업 연봉 순위, 얼마일까?”'),
 
@@ -581,10 +583,16 @@
     const wins = axes.slice().sort((p, q) => q.score - p.score);
 
     const weakPhrase = {
-      rhythm: () => '주 ' + a.perWeek.toFixed(1) + '회로 권장(주 2회)보다 뜸합니다',
-      structure: () => '평균 제목 ' + a.titleStats.avgLen + '자, 숫자 ' + a.titleStats.num + '%·탐색 단어 ' + a.titleStats.intent + '%로 제목 신호가 약합니다',
+      rhythm: () => a.perWeek >= 2
+        ? '주 ' + a.perWeek.toFixed(1) + '회 올리지만 ' + a.spanDays + '일 중 ' + a.activeDays + '일에만 발행해 리듬이 고르지 않습니다'
+        : '주 ' + a.perWeek.toFixed(1) + '회로 권장(주 2회)보다 뜸합니다',
+      structure: () => a.titleStats.avgLen > 45
+        ? '평균 제목이 ' + a.titleStats.avgLen + '자로 길어 목록에서 뒷부분이 잘립니다'
+        : a.titleStats.avgLen < 18
+          ? '평균 제목이 ' + a.titleStats.avgLen + '자로 짧아 핵심 검색어를 담기 어렵습니다'
+          : '탐색 단어 ' + a.titleStats.intent + '%·구분자 ' + a.titleStats.sep + '%로 제목 신호가 아직 약합니다',
       consistency: () => a.cats[0] ? '최다 카테고리 비중이 ' + Math.round(a.topCatShare * 100) + '%로 주제가 흩어져 있습니다' : '카테고리 정보가 없어 주제 축이 보이지 않습니다',
-      intent: () => '탐색 단어가 ' + a.titleStats.intent + '%뿐이라 검색 유입형 제목이 아닙니다',
+      intent: () => '탐색 단어가 ' + a.titleStats.intent + '% — 모든 글에 “정리·비교·얼마” 같은 검색 단어를 넣으면 더 올라갑니다',
       tagging: () => a.tagStats.available ? '글당 태그가 ' + a.tagStats.perPost + '개로 적습니다' : '태그를 읽지 못해 카테고리 ' + a.cats.length + '개로 대신 재고 있습니다',
       depth: () => 'RSS 요약 평균이 ' + a.avgDesc + '자로 짧아 본문이 얇게 보입니다'
     };
@@ -711,7 +719,7 @@
     title = String(title || '').trim();
     const L = title.length;
     const b = [];
-    b.push(L >= 18 && L <= 42 ? { ok: true, t: L + '자' } : { ok: false, t: L + '자 ' + (L < 18 ? '짧음' : '김') });
+    b.push(L >= 18 && L <= 42 ? { ok: true, t: '길이 ' + L + '자' } : { ok: false, t: L + '자 · ' + (L < 18 ? '짧음' : '길다') });
     const kws = (keywords || []).filter(Boolean);
     const head = kws.find(k => title.slice(0, 16).includes(k));
     const hit = kws.find(k => title.includes(k));

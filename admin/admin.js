@@ -194,7 +194,12 @@
       box.innerHTML = '<p class="dim small">발급 내역을 불러오지 못했습니다.</p>';
       return;
     }
-    state.codes = r.body.codes || [];
+    const server = r.body.codes || [];
+    // KV 목록 반영이 몇 초 늦을 수 있어, 방금 만든 코드(10분 이내)는 서버 목록과 합쳐 보여 준다
+    const recent = (state.codes || []).filter(c => Date.now() - (c.created || 0) < 10 * 60000);
+    const map = {};
+    recent.concat(server).forEach(c => { map[c.code] = c; });
+    state.codes = Object.keys(map).map(k => map[k]).sort((a, b) => (b.created || 0) - (a.created || 0));
     renderCodes();
   }
 
@@ -226,6 +231,8 @@
         if (!confirm('이 코드를 삭제할까요?\n이미 링크를 받은 사람도 더 이상 들어올 수 없습니다.')) return;
         const r = await api('/admin/codes?code=' + encodeURIComponent(b.dataset.del), { method: 'DELETE', auth: true }).catch(() => null);
         if (!r || !r.ok) { toast('삭제에 실패했습니다', 'err'); if (r && r.status === 401) needRelogin(); return; }
+        state.codes = state.codes.filter(c => c.code !== b.dataset.del);
+        renderCodes();
         toast('코드를 삭제했습니다', 'ok');
         loadCodes();
       }));
@@ -262,8 +269,12 @@
     $('#copyCode').addEventListener('click', () => copy(code));
     $('#openLink').addEventListener('click', () => window.open(linkOf(code), '_blank', 'noopener'));
     $('#codeLabel').value = '';
+    // KV 목록 반영이 조금 늦을 수 있어 방금 만든 코드를 목록에 바로 넣어 준다
+    if (!state.codes.some(c => c.code === code)) {
+      state.codes.unshift({ code: code, label: label, exp: exp, created: Date.now() });
+      renderCodes();
+    }
     toast('초대 코드를 만들었습니다', 'ok');
-    loadCodes();
   });
 
   $('#codeRefresh').addEventListener('click', loadCodes);
@@ -275,6 +286,8 @@
       await api('/admin/codes?code=' + encodeURIComponent(c.code), { method: 'DELETE', auth: true }).catch(() => null);
     }
     toast('만료 코드 ' + dead.length + '개를 정리했습니다', 'ok');
+    state.codes = state.codes.filter(c => !(c.exp && Date.now() > c.exp + DAY));
+    renderCodes();
     loadCodes();
   });
 
