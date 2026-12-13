@@ -470,3 +470,8 @@ table.kwt tr:hover td{background:rgba(120,180,255,.04)}
 /* ── 레이더 크기 균형 ── */
 .radar-wrap{max-width:430px;margin:0 auto}
 @media(max-width:900px){.radar-wrap{max-width:380px}}
+
+/* ── 브랜드 이름(한글) ── */
+.brand-txt b{letter-spacing:.02em;font-size:15px}
+.brand-txt i{letter-spacing:.16em;font-size:10px;color:#5f6b8d}
+.gate-brand{font-size:11px;letter-spacing:.18em;color:var(--dim2);margin:0 0 8px;text-transform:uppercase}

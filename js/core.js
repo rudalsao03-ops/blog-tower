@@ -100,7 +100,16 @@
 
   BT.parseRssXml = function (text) {
     if (!text || text.length < 40) throw new Error('빈 XML');
-    const doc = new DOMParser().parseFromString(text, 'text/xml');
+    let doc = new DOMParser().parseFromString(text, 'text/xml');
+    // 접두어 선언이 빠진 XML(복사·편집 중 유실)도 한 번 더 살려본다
+    if (doc.querySelector('parsererror') && !/xmlns:activity/.test(text)) {
+      doc = new DOMParser().parseFromString(
+        text.replace(/<rss\b/, '<rss xmlns:activity="http://activitystrea.ms/spec/1.0/"'), 'text/xml');
+      if (doc.querySelector('parsererror') && !/<rss\b/.test(text)) {
+        doc = new DOMParser().parseFromString(
+          '<rss xmlns:activity="http://activitystrea.ms/spec/1.0/"><channel>' + text.replace(/<\/?(rss|channel)[^>]*>/g, '') + '</channel></rss>', 'text/xml');
+      }
+    }
     const perr = doc.querySelector('parsererror');
     if (perr) throw new Error('XML 형식 오류');
     const ch = doc.querySelector('channel');
